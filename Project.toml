@@ -1,0 +1,13 @@
+name = "SymmetricPositiveInteriorCubatures"
+uuid = "62fb11a5-1cc8-4423-8722-dcf1d7cb91f0"
+authors = ["Moustapha Diallo"]
+version = "1.0.0-DEV"
+
+[compat]
+julia = "1.6.7"
+
+[extras]
+Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[targets]
+test = ["Test"]
