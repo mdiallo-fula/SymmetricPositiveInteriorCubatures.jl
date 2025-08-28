@@ -1,5 +1,28 @@
 module SymmetricPositiveInteriorCubatures
 
-# Write your package code here.
+include("symmetriccubatures.jl")
+using .SymmetricCubatures 
+export SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, set_weights!, 
+       set_parameters!, orbit_info, brief_orbit_info
+
+include("cubaturetesting.jl")
+using .CubatureTesting
+export test_domain, test_accuracy
+
+include("cubaturesolver.jl")
+using .CubatureSolver
+export levenberg_marquardt!
+
+include("cubaturefiling.jl")
+using .CubatureFiling
+export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri
+
+include("initialguesses.jl")
+using .InitialGuesses
+export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri
+
+include("cubaturemanipulation.jl")
+using .CubatureManipulation
+export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!
 
 end
