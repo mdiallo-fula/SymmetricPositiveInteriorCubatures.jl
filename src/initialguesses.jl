@@ -3,8 +3,7 @@ module InitialGuesses
 export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, DEFAULT_EXP_TRANS_PARAM,
-                            inverse_cartesian_weight, inverse_cartesian_param, machine_precision
-
+                            inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info
 using ..CubatureFiling: get_cubature_sqr, get_cubature_filename, get_decimals
 
 import GaussQuadrature: legendre

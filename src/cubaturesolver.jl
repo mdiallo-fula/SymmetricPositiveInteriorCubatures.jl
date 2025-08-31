@@ -5,6 +5,7 @@ export levenberg_marquardt!
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, calc_jacobian, 
                             set_parameters!, set_weights!, machine_precision
 using ..CubatureTesting
+using Base.Threads
 
 import SummationByParts.OrthoPoly: jacobipoly, diffjacobipoly
 import LinearAlgebra: Diagonal, diagm, norm, diag, pinv
@@ -159,7 +160,7 @@ function vandermonde_square(q::Int, nodes::Array{T}; compute_grad = true) where 
     dVdy = zeros(T, (size(nodes, 2), num_cols))
 
     # updaing the vandermonde matrix and its partials
-    for col=1:num_cols 
+    @threads for col=1:num_cols 
 		# getting the polynomial with index = col
 		x_degree, y_degree = index2polynomial_sqr(q, col) 
 		# computing column for Vandermonde matrix and its gradient
@@ -276,7 +277,7 @@ function vandermonde_cube(q::Int, nodes::Array{T}; compute_grad::Bool=true) wher
         # number of polynomials with degree in y < degree in x 
         num_y_less_x = Int((i÷2)*(floor((q - i)/2) - (i÷2) + 2))
 
-		for col_xy = num_y_less_x+1:num_poly_yz
+		@threads for col_xy = num_y_less_x+1:num_poly_yz
             # getting degrees associated with y and z
             y_degree, z_degree = index2polynomial_sqr(q-i, col_xy)
 
