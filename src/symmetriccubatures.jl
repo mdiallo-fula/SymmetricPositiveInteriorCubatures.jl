@@ -1,17 +1,8 @@
 module SymmetricCubatures
 
 export SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, calc_jacobian, 
-       set_parameters!, set_weights!, orbit_info, brief_orbit_info, DEFAULT_EXP_TRANS_PARAM
-
-"""
-export cartesian_param, cartesian_weight, inverse_cartesian_param, inverse_cartesian_weight
-export DEFAULT_EXP_TRANS_PARAM
-export NUM_SYM_SQR, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI
-export NUM_SYM_PARAMS_SQR, NUM_SYM_PARAMS_CUBE, NUM_SYM_PARAMS_PYR, NUM_SYM_PARAMS_PRI
-"""
-
-# using Base.Threads
-
+       set_parameters!, set_weights!, orbit_info, brief_orbit_info, DEFAULT_EXP_TRANS_PARAM, machine_precision
+using Base.Threads
 
 ########## Cubature Structures
 
@@ -510,7 +501,7 @@ function calc_nodes(cub::Square{T}) where {T}
     # S1: no action required
     # S2 
     sym = 2 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -522,7 +513,7 @@ function calc_nodes(cub::Square{T}) where {T}
     end
     # S3 
     sym = 3 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -534,7 +525,7 @@ function calc_nodes(cub::Square{T}) where {T}
     end
     # S4 
     sym = 4 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -558,7 +549,7 @@ function calc_nodes(cub::Cube{T}) where {T}
     # S1: no action required
     # S2
     sym = 2
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -571,7 +562,7 @@ function calc_nodes(cub::Cube{T}) where {T}
     end
     # S3
     sym = 3
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -584,7 +575,7 @@ function calc_nodes(cub::Cube{T}) where {T}
     end
     # S4
     sym = 4
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -597,7 +588,7 @@ function calc_nodes(cub::Cube{T}) where {T}
     end
     # S5
     sym = 5
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -610,7 +601,7 @@ function calc_nodes(cub::Cube{T}) where {T}
     end
     # S6
     sym = 6
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -623,7 +614,7 @@ function calc_nodes(cub::Cube{T}) where {T}
     end
     # S7
     sym = 7
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -650,7 +641,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
     ## updating nodes 
     # S1
     sym = 1
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -660,7 +651,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
     end
     # S2 
     sym = 2 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -673,7 +664,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
     end
     # S3 
     sym = 3 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -686,7 +677,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
     end
     # S4 
     sym = 4 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -717,7 +708,7 @@ function calc_nodes(cub::Prism{T}) where {T}
 	end
     # S2
     sym = 2
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian/barycentric parameters
@@ -728,7 +719,7 @@ function calc_nodes(cub::Prism{T}) where {T}
         nodes[3, last_node_idx] = -γ # z coordinate
     end
     # S3 & S4
-    for orbit = sum(cub.num_sym_orbits[1:2])+1:sum(cub.num_sym_orbits[1:4])
+    @threads for orbit = sum(cub.num_sym_orbits[1:2])+1:sum(cub.num_sym_orbits[1:4])
         sym, sym_orbit = brief_orbit_info(cub, orbit)
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -747,7 +738,7 @@ function calc_nodes(cub::Prism{T}) where {T}
         end
     end
     # S5 & S6
-    for orbit = sum(cub.num_sym_orbits[1:4])+1:sum(cub.num_sym_orbits)
+    @threads for orbit = sum(cub.num_sym_orbits[1:4])+1:sum(cub.num_sym_orbits)
         sym, sym_orbit = brief_orbit_info(cub, orbit)
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -790,7 +781,7 @@ function calc_jacobian_nodes(cub::Square{T}) where {T}
     # S1: no action required 
     # S2 
     sym = 2
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting derivative of parameter conversion to cartesian
@@ -804,7 +795,7 @@ function calc_jacobian_nodes(cub::Square{T}) where {T}
     end
     # S3 
     sym = 3
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting derivative of parameter conversion to cartesian
@@ -818,7 +809,7 @@ function calc_jacobian_nodes(cub::Square{T}) where {T}
     end
     # S4
     sym = 4
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameters and derivatives of parameter conversion to cartesian
@@ -845,7 +836,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     # S1: no action required
     # S2 
     sym = 2 
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -860,7 +851,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     end
     # S3 
     sym = 3
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -873,7 +864,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     end
     # S4
     sym = 4
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -888,7 +879,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     end
     # S5 
     sym = 5
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -906,7 +897,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     end
     # S6 
     sym = 6
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+   @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -924,7 +915,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     end
     # S7 
     sym = 7
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -957,7 +948,7 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
     ## updating jacobian
     # S1
     sym = 1
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -967,7 +958,7 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
     end
     # S2
     sym = 2
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -987,7 +978,7 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
     end
     # S3
     sym = 3
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -1007,7 +998,7 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
     end
     # S4
     sym = 4
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
@@ -1044,7 +1035,7 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
     # S1: no action required
     # S2 
     sym = 2
-    for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian/barycentric parameters
@@ -1054,7 +1045,7 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         jacobian[2cub.num_nodes+first_node_idx+1, first_param_idx] = -dγ # z coordinate
     end
     # S3 & S4 
-    for orbit = sum(cub.num_sym_orbits[1:2])+1:sum(cub.num_sym_orbits[1:4])
+    @threads for orbit = sum(cub.num_sym_orbits[1:2])+1:sum(cub.num_sym_orbits[1:4])
         sym, sym_orbit = brief_orbit_info(cub, orbit)
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -1076,7 +1067,7 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         end
     end
     # S5 & S6 
-    for orbit = sum(cub.num_sym_orbits[1:4])+1:sum(cub.num_sym_orbits)
+    @threads for orbit = sum(cub.num_sym_orbits[1:4])+1:sum(cub.num_sym_orbits)
         sym, sym_orbit = brief_orbit_info(cub, orbit)
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -1263,7 +1254,7 @@ function calc_weights(cub::SymmetricCubature{T}) where {T}
     weights = zeros(T, cub.num_nodes)
 
     ## updating weights 
-    for orbit = 1:sum(cub.num_sym_orbits)
+    @threads for orbit = 1:sum(cub.num_sym_orbits)
         # orbit info
         sym, sym_orbit = brief_orbit_info(cub, orbit)
         _, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -1292,7 +1283,7 @@ function calc_jacobian_weights(cub::SymmetricCubature{T}) where {T}
     jacobian = zeros(T, (cub.num_nodes, cub.num_orbits))
 
     ## updating jacobian 
-    for orbit = 1:sum(cub.num_sym_orbits)
+    @threads for orbit = 1:sum(cub.num_sym_orbits)
         # orbit info
         sym, sym_orbit = brief_orbit_info(cub, orbit)
         _, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -1330,6 +1321,5 @@ function calc_jacobian(cub::SymmetricCubature{T}) where {T}
     
     return jacobian
 end
-
 
 end

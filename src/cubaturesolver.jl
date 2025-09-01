@@ -383,7 +383,7 @@ function vandermonde_pyramid(q::Int, nodes::Array{T}; compute_grad::Bool=true) w
 	num_prev_cols = 0 # number of columns already updated
 	for k=0:q
 		k > 0 ? num_prev_cols += Int((floor((q - k + 1) / 4) + 1) * (floor((q - k + 1) / 2) - floor((q - k + 1) / 4) + 1)) : nothing
-		for xy_col = 1:Int((floor((q-k) / 4) + 1) * (floor((q-k) / 2) - floor((q-k) / 4) + 1))
+		@threads for xy_col = 1:Int((floor((q-k) / 4) + 1) * (floor((q-k) / 2) - floor((q-k) / 4) + 1))
             col = num_prev_cols + xy_col
             x_degree, y_degree = index2polynomial_sqr(q-k, xy_col)
             V[:, col] = ψ_pyramid(nodes, x_degree, y_degree, k)
@@ -552,7 +552,7 @@ function vandermonde_prism(q::Int, nodes::Array{T}; compute_grad::Bool = true) w
     dVdz = zeros(T, (size(nodes, 2), num_cols))
 
     # updating the vandermonde matrix 
-    for col = 1:num_cols
+    @threads for col = 1:num_cols
         # getting polynomial corresponding to column col
         i, j, k = index2polynomial_pri(q, col)
         V[:, col] = ψ_prism(nodes, i, j, k)
