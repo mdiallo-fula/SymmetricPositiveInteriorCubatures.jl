@@ -3,7 +3,8 @@ module InitialGuesses
 export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, DEFAULT_EXP_TRANS_PARAM,
-                            inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info
+                            inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info,
+							brief_orbit_info, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI
 using ..CubatureFiling: get_cubature_sqr, get_cubature_filename, get_decimals
 
 import GaussQuadrature: legendre
@@ -32,8 +33,8 @@ function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
     # number of gauss quadrature orbits on (0, 1)
     num_gauss_params = Int(ceil((degree - 1) / 4))
     # guass quadrature
-    gauss_params, gauss_weights = legendre(type, 2num_gauss_params + 1)
-	# gauss_params, gauss_weights = gausslegendre(2num_gauss_params + 1)
+    # gauss_params, gauss_weights = legendre(type, 2num_gauss_params + 1)
+	gauss_params, gauss_weights = gausslegendre(2num_gauss_params + 1)
 
     # initializing the cubature on the square 
     num_sym_orbits::Vector{Int} = [1, num_gauss_params, num_gauss_params, (num_gauss_params^2 - num_gauss_params) ÷ 2]
@@ -223,9 +224,9 @@ function tensor_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 	end
 
 	# cubature on the square 
-	sqr_cubature_folder_path = joinpath("..", "data", "sqr", "compact")
+	sqr_cubature_folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "sqr", "compact")
     full_tensor ? cub_sqr = tensor_cubature_sqr(type, degree, false; exp_trans_param = exp_trans_param) :
-                  cub_sqr = get_cubature_sqr(type, degree, sqr_cubature_folder_path, false; exp_trans_param = exp_trans_param)
+                  cub_sqr = get_cubature_sqr(type, 2*(degree÷2)+1, sqr_cubature_folder_path, false; exp_trans_param = exp_trans_param)
 	
 	# initializing the cubature on the pyramid 
 	num_sym_orbits = length(gauss_nodes) .* cub_sqr.num_sym_orbits
@@ -464,7 +465,6 @@ function get_cubature_tri(type::Type{T}, degree::Int, folder_path::String) where
 	end
 	# !centroid ? cub.weights[end] = 10eps(typeof(real(zero(type)))) : nothing
 
-
 	return cub
 end
 
@@ -502,13 +502,13 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
         # getting a cubature from Dr Worku's results
         folder_path = "" # path to folder containing cubature
         if machine_precision(Float64) <= machine_precision(type) 
-            folder_path = joinpath("..", "data", "building-blocks", "tri_worku", "compact")
+            folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_worku", "compact")
         else
-            folder_path = joinpath("..", "data", "building-blocks", "tri_high_precision_worku", "compact")
+            folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_high_precision_worku", "compact")
         end
         cub_tri = get_cubature_tri(type, degree, folder_path)
-        cub_tri.params /= 2 # converting parameters to the standard barycentric
     end
+	cub_tri.params /= 2 # converting parameters to the standard barycentric
 
 	# initializing cubature on the prism 
 	num_sym_orbits = zeros(Int, NUM_SYM_PRI)

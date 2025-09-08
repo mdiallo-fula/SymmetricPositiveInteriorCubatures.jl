@@ -3,7 +3,7 @@ module SymmetricPositiveInteriorCubatures
 include("symmetriccubatures.jl")
 using .SymmetricCubatures 
 export SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, set_weights!, 
-       set_parameters!, orbit_info, brief_orbit_info
+       set_parameters!, orbit_info, brief_orbit_info, machine_precision
 
 include("cubaturetesting.jl")
 using .CubatureTesting

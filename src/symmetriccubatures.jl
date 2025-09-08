@@ -702,15 +702,13 @@ function calc_nodes(cub::Prism{T}) where {T}
     # transformation from barycentric to cartesian coordinates 
     bary2cart = T[-1 1 -1; -1 -1 1]
     # S1
-	sym = 1
-	if cub.num_sym_orbits[sym] == 1
+	if cub.num_sym_orbits[1] == 1
 		nodes[1:2,1] .= -1/3
 	end
     # S2
-    sym = 2
-    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[2]
         # getting orbit's parameter and node index info
-        first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
+        first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, 2, sym_orbit)
         # getting cartesian/barycentric parameters
         γ = cartesian_param(cub.exp, cub.params[first_param_idx]; exp_trans_param=cub.exp_trans_param)
         # updating orbit nodes
@@ -971,7 +969,7 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
         jacobian[first_node_idx:last_node_idx, first_param_idx] .= dxdα # first param
         jacobian[first_node_idx:last_node_idx, last_param_idx] .= dxdγ  # last param
         # y coordinates
-        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx] .= circshif(dxdα, 1) # first param
+        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx] .= circshift(dxdα, 1) # first param
         jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, last_param_idx] .= circshift(dxdγ, 1)  # last param
         # z coordinates
         jacobian[2cub.num_nodes+first_node_idx:2cub.num_nodes+last_node_idx, last_param_idx] .= 2dγ # last param
@@ -991,7 +989,7 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
         jacobian[first_node_idx:last_node_idx, first_param_idx] .= dxdα # first param
         jacobian[first_node_idx:last_node_idx, last_param_idx] .= dxdγ  # last param
         # y coordinates
-        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx] .= circshif(dxdα, 1) # first param
+        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx] .= circshift(dxdα, 1) # first param
         jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, last_param_idx] .= circshift(dxdγ, 1)  # last param
         # z coordinates
         jacobian[2cub.num_nodes+first_node_idx:2cub.num_nodes+last_node_idx, last_param_idx] .= 2dγ # last param
@@ -1013,8 +1011,8 @@ function calc_jacobian_nodes(cub::Pyramid{T}) where {T}
         jacobian[first_node_idx:last_node_idx, first_param_idx+1] .= dxdβ  # second param
         jacobian[first_node_idx:last_node_idx, last_param_idx] .= dxdγ  # last param
         # y coordinates
-        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx] .= circshif(dxdα, 2) # first param
-        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx+1] .= circshif(dxdβ, 2)  # second param
+        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx] .= circshift(dxdα, 2) # first param
+        jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, first_param_idx+1] .= circshift(dxdβ, 2)  # second param
         jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+last_node_idx, last_param_idx] .= circshift(dxdγ, 2)  # last param
         # z coordinates
         jacobian[2cub.num_nodes+first_node_idx:2cub.num_nodes+last_node_idx, last_param_idx] .= 2dγ # last param
@@ -1034,10 +1032,9 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
     bary2cart = T[-1 1 -1; -1 -1 1]
     # S1: no action required
     # S2 
-    sym = 2
-    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[2]
         # getting orbit's parameter and node index info
-        first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
+        first_param_idx, _, first_node_idx, _ = orbit_info(cub, 2, sym_orbit)
         # getting cartesian/barycentric parameters
         dγ = diff_cartesian_param(cub.exp, cub.params[first_param_idx]; exp_trans_param=cub.exp_trans_param)
         # updating jacobian of orbit nodes
@@ -1052,9 +1049,9 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         # getting cartesian/barycentric parameters
         diff_params = diff_cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         dα = diff_params[1]
-        diff_bary_coords = T[dα/2 dα/2  dα; 
-                             dα/2  dα  dα/2; 
-                              dα  dα/2 dα/2]
+        diff_bary_coords = T[dα/2 dα/2 -dα; 
+                             dα/2 -dα  dα/2; 
+                             -dα  dα/2 dα/2]
         diff_cart_coords = bary2cart * diff_bary_coords
         # updating jacobian of orbit nodes
         jacobian[first_node_idx:first_node_idx+2, first_param_idx] .= diff_cart_coords[1, :] # x coordinates
