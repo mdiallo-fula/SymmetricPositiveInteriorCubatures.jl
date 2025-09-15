@@ -1,6 +1,7 @@
 module CubatureFiling
 
-export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri
+export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri,
+	   global_benchmark_file, local_benchmark_file
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, 
        						orbit_info, brief_orbit_info, inverse_cartesian_param, inverse_cartesian_weight,
@@ -173,6 +174,58 @@ function expanded_file(cub::SymmetricCubature{T}, degree::Int, folder_path::Stri
 		end
 	end
 end
+
+"""
+### global_benchmark_file
+logs parameters and key performance indicators of a node elimination process over multiple degrees 
+
+**Input**
+* `tol`: lma tolerance
+* `max_iter`: lam maximum number of iterations allowed
+* `conv_check_freq`: lma convergence rate check frequency  
+* `exp`: indicates whether the parameterization is exponential 
+* `exp_trans_param`: exponential transformation parameter 
+* `sym_priorities`: vector with ith entry -> Si's elimination priority; small entry => high priority 
+* `degrees`: vector of cubatures' degrees
+* `nodes`: vector of cubatures' number of nodes 
+* `total_nodes`: total number of nodes of all cubatures 
+* `total_iter`: total iterations to build the cubatures
+* `file_path`: indicates where to log the parameters and KPIs
+
+"""
+function global_benchmark_file(tol::T, max_iter::Int, conv_check_freq::Int, exp::Bool, exp_trans_param::T, 
+                        	sym_priorities::Vector{T}, degrees::Vector{Int}, nodes::Vector{Int}, total_nodes::Int, 
+                        	total_iter::Int, file_path::String) where {T}
+
+	open(file_path, "a") do file 
+		write(file, "\n$tol,$max_iter,$conv_check_freq,$exp,$exp_trans_param,$(join(sym_priorities, ";")),$(join(degrees, ";")),$(join(nodes, ";")),$total_nodes,$total_iter")
+	end
+end
+
+"""
+### local_benchmark_file
+logs parameters and key performance indicators of a node elimination process for a particular degree;
+it also includes the symmetry distribution of the orbits
+
+**Input**
+* `tol`: lma tolerance
+* `max_iter`: lam maximum number of iterations allowed
+* `conv_check_freq`: lma convergence rate check frequency  
+* `sym_priorities`: vector with ith entry -> Si's elimination priority; small entry => high priority 
+* `cub`: a symmetric cubature 
+* `degree`: cubature degree
+* `total_iter`: total iterations to build the cubature
+* `file_path`: indicates where to log the parameters and KPIs
+
+"""
+function local_benchmark_file(tol::T, max_iter::Int, conv_check_freq::Int, sym_priorities::Vector{T}, 
+								cub::SymmetricCubature{T}, degree::Int, total_iter::Int, file_path::String) where {T}
+
+	open(file_path, "a") do file 
+		write(file, "\n$tol,$max_iter,$conv_check_freq,$(cub.exp),$(cub.exp_trans_param),$(join(sym_priorities, ";")),$degree,$(cub.num_nodes),$total_iter")
+	end
+end
+
 
 ######### Reading Cubature Files
 

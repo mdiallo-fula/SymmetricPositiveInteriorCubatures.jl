@@ -15,7 +15,8 @@ export levenberg_marquardt!
 
 include("cubaturefiling.jl")
 using .CubatureFiling
-export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri
+export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri,
+       global_benchmark_file, local_benchmark_file
 
 include("cubaturemanipulation.jl")
 using .CubatureManipulation
