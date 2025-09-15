@@ -1,17 +1,21 @@
 module InitialGuesses
 
-export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri
+export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits!,
+	   add_tri_orbits!
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, DEFAULT_EXP_TRANS_PARAM,
                             inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info,
 							brief_orbit_info, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI
 using ..CubatureFiling: get_cubature_sqr, get_cubature_filename, get_decimals
+using ..CubatureManipulation: add_orbit!
 
 import GaussQuadrature: legendre
 import FastGaussQuadrature: gausslegendre
 import SummationByParts
 
 # TODO: replace gausslegendre by lengendre for type flexibility
+
+######## Square
 
 """
 ### InitialGuesses.tensor_cubature_sqr
@@ -77,6 +81,8 @@ function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 
     return cub
 end
+
+######## Cube
 
 """
 ### InitialGuesses.tensor_cubature_cube
@@ -198,6 +204,168 @@ function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_p
     return cub
 end
 
+######## Pyramid
+
+"""
+### tetrahedra_map
+maps a node on the standard tetrahedra to a node on the tetrahedra with vertices (0,0,1), (0,0,-1),
+(1,1,-1), and (-1,1,-1)
+
+**Input**
+* `coords`: node coordinates on standard tetrahedra 
+
+**Output**
+* `mapped_coords`: node coordinates tetrahedra with vertices (0,0,1), (0,0,-1), (1,1,-1), and (-1,1,-1)
+
+"""
+function tetrahedra_map(coords::Vector{T}) where {T<:Number}
+	@assert (length(coords) == 3) "coordinates must be 3D"
+	for i in eachindex(coords)
+		@assert (-1 <= coords[i]) "input coordinates must be in standard tetrahedra"
+	end
+	@assert (sum(coords) <= -1) "input coordinates must be in standard tetrahedra"
+
+	# translation
+    mapped_coords = coords + T[1, 1, 0]
+    # rotation and scaling 
+    mapped_coords = (1/2) * [1 -1 0; 1 1 0; 0 0 2] * mapped_coords
+
+	return mapped_coords
+end
+
+"""
+### triangle_map
+maps a node on the standard triangle to a node on the tetrahedra with vertices (-1,-1), (1,-1), and
+(0,1)
+
+**Input**
+* `coords`: node coordinates on standard triangle 
+
+**Output**
+* `mapped_coords`: node coordinates triangle with vertices (-1,-1), (1,-1), and (0,1)
+
+"""
+function triangle_map(coords::Vector{T}) where {T<:Number}
+	@assert (length(coords) == 2) "coordinates must be 2D"
+	for i in eachindex(coords)
+		@assert (-1 <= coords[i]) "input coordinates must be in standard tetrahedra"
+	end
+	@assert (sum(coords) <= 0) "input coordinates must be in standard tetrahedra"
+
+	# translating the centroid to the y-axis
+	mapped_coords = coords + T[1 + (coords[2] - 1)/2, 0]
+
+	return mapped_coords
+end
+
+"""
+### add_tet_orbits!
+adds a tetrahedra cubature of degree `degree` to `cub`, a cubature on the pryramid
+
+**Input**
+* `cub`: a symmetric cubature on the pyramid
+* `degree`: degree of symmetric cubature on the tetrahedra
+* `tet_folder_path`: folder containing symmetric cubatures on the tetrahedra
+
+"""
+function add_tet_orbits!(cub::Pyramid{T}, degree::Int, tet_folder_path::String) where {T}
+	@assert (0 < degree) "tetrahedra cubature degree must be positive"
+
+	# finding the filename of the tetrahedra cubature of the right degree 
+	filename_pattern = r"^tet_q" * "$degree" * r"_n[0-9]+_ext\.dat$"
+	filename = ""
+	for file in readdir(tet_folder_path)
+		if occursin(filename_pattern, file)
+			filename = file 
+			break
+		end
+	end
+	@assert (filename != "") "tetrahedra cubature of degree $degree not found"
+	file_path = joinpath(tet_folder_path, filename)
+
+	# adding tetrahedra cubature nodes to the pyramid 
+	open(file_path, "r") do file 
+		for (i, line) in enumerate(eachline(file))
+			# skipping to coordinates and weights lines
+			i < 5 ? continue : nothing
+			# getting node coordinates and weight
+			coords_weight = get_decimals(T, line)
+			# mapping coordinates
+			mapped_coords = tetrahedra_map(coords_weight[1:3])
+			# @show coords_weight
+			# @show mapped_coords
+			# the node goes to the pyramid's S2 symmetry group
+			if abs(mapped_coords[1]) < machine_precision(T)
+				y = mapped_coords[2] / ((1 - mapped_coords[3]) / 2)
+				z = (mapped_coords[3] + 1) / 2
+				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
+				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
+				add_orbit!(cub, 2, params, weight)
+			# the node goes to the pyramid's S4 symmetry group
+			elseif 0 < mapped_coords[1]
+				x = mapped_coords[1] / mapped_coords[2]
+				y = mapped_coords[2] / ((1 - mapped_coords[3]) / 2)
+				z = (mapped_coords[3] + 1) / 2
+				params = inverse_cartesian_param.(cub.exp, [x, y, z]; exp_trans_param = cub.exp_trans_param)
+				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
+				add_orbit!(cub, 4, params, weight)
+			end
+		end
+	end
+end
+
+"""
+### add_tri_orbits!
+adds a triangle cubature of degree `degree` to `cub`, a cubature on the pryramid
+
+**Input**
+* `cub`: a symmetric cubature on the pyramid
+* `degree`: degree of symmetric cubature on the triangle
+* `tri_folder_path`: folder containing symmetric cubatures on the triangle
+
+"""
+function add_tri_orbits!(cub::Pyramid{T}, degree::Int, tri_folder_path::String) where {T}
+	@assert (0 < degree) "triangle cubature degree must be positive"
+
+	# finding the filename of the tetrahedra cubature of the right degree 
+	filename_pattern = r"^tri_q" * "$degree" * r"_n[0-9]+_ext\.dat$"
+	filename = ""
+	for file in readdir(tri_folder_path)
+		if occursin(filename_pattern, file)
+			filename = file 
+			break
+		end
+	end
+	@assert (filename != "") "triangle cubature of degree $degree not found"
+	file_path = joinpath(tri_folder_path, filename)
+
+	# adding tetrahedra cubature nodes to the pyramid 
+	open(file_path, "r") do file 
+		for (i, line) in enumerate(eachline(file))
+			# skipping to coordinates and weights lines
+			i < 5 ? continue : nothing
+			# getting node coordinates and weight
+			coords_weight = get_decimals(T, line)
+			# mapping coordinates
+			mapped_coords = triangle_map(coords_weight[1:2])
+			# the node goes to the S1 symmetry group go the pyramid
+			if abs(mapped_coords[1]) < machine_precision(T)
+				z = (mapped_coords[2] + 1) / 2
+				params = inverse_cartesian_param.(cub.exp, [z]; exp_trans_param = cub.exp_trans_param)
+				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
+				add_orbit!(cub, 1, params, weight)
+			# the node goes to the pyramid's S3 symmetry group
+			elseif 0 < mapped_coords[1]
+				y = mapped_coords[1] / ((1 - mapped_coords[2]) / 2)
+				z = (mapped_coords[2] + 1) / 2
+				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
+				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
+				add_orbit!(cub, 3, params, weight)
+			end
+		end
+	end
+end
+
 """
 ### InitialGuesses.tensor_cubature_pyr
 returns a symmetric cubature of degree `degree` on the pyramid that is constructed via a tensor product of 
@@ -267,6 +435,9 @@ function tensor_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 	return cub
 end
 
+
+######## Prism
+
 """
 ### InitialGuesses.cart2bary
 linearly maps nodes on {(x,y): -1 <= x <= y <= 0} to {(x,y): -1 <= x <= y <= -(x+1)/2} and 
@@ -276,20 +447,20 @@ returns the barycentric coordinates of map for triangle with vertices (-1,-1), (
 * `cart_node`: node in cartesian coordinates
 
 **Output**
-* `bary_node`: node's barycentric coordiantes
+* `bary_node`: node's barycentric coordinates
 
 """
 function cart2bary(cart_node::Vector{T}) where {T<:Number}
-	@assert (length(cart_node) == 2) "node should have two cartesian coordiantes (x, y)"
+	@assert (length(cart_node) == 2) "node should have two cartesian coordinates (x, y)"
 	@assert (-1.0 <= cart_node[1] <= cart_node[2] <= 0.0) "coordinates must lie in {(x,y): -1 <= x <= y <= 0}" 
 
 	# transformation from {(x,y): -1 <= x <= y <= 0} to {(x,y): -1 <= x <= y <= -(x+1)/2}
 	cart_node_tri::Array{T} = (([2.0 0.0; -1.0 3.0] * cart_node) - [1.0, 1.0]) / 3
 
-	# transformation from barycentric to cartesian coordiantes
+	# transformation from barycentric to cartesian coordinates
 	bary2cart = T[-1 1 -1; -1 -1 1; 1 1 1]
 
-	# calculating the barycentric coordiantes
+	# calculating the barycentric coordinates
 	bary_node = bary2cart\[cart_node_tri[1], cart_node_tri[2], 1.0]
 
 	return bary_node
@@ -499,13 +670,8 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
         # making a tensor product cubature on the triangle
         cub_tri = tensor_cubature_tri(T, degree)
     else
-        # getting a cubature from Dr Worku's results
-        folder_path = "" # path to folder containing cubature
-        if machine_precision(Float64) <= machine_precision(type) 
-            folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_worku", "compact")
-        else
-            folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_high_precision_worku", "compact")
-        end
+        # getting a cubature from Dr Worku's results (not high precision)
+        folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_worku", "compact") # path to folder containing cubature
         cub_tri = get_cubature_tri(type, degree, folder_path)
     end
 	cub_tri.params /= 2 # converting parameters to the standard barycentric

@@ -238,7 +238,7 @@ end
 
 """
 ### CubatureFiling.get_decimals
-returns a list of all blocks of decimals in `text` that are preceded by [ or a space
+returns a list of all blocks of decimals in `text` that are preceded by [, a space or nothing
 
 **Input**
 * `type`: type of decimals
@@ -251,7 +251,8 @@ returns a list of all blocks of decimals in `text` that are preceded by [ or a s
 function get_decimals(type::Type{T}, text::String) where {T<:Number}
 
 	# decimal block pattern
-	decimal_block_pattern = r"(?<=[\[ ])[+-]?\d*\.?\d+(?:[eE][+-]?\d+)?"
+	# decimal_block_pattern = r"(?<=[\[ ])[+-]?\d*\.?\d+(?:[eE][+-]?\d+)?"
+	decimal_block_pattern = r"(?:(?<=[\[ ])|(?<=^))[+-]?\d*\.?\d+(?:[eE][+-]?\d+)?"
 	
 	# getting a list of the string blocks 
 	decimal_blocks = eachmatch(decimal_block_pattern, text)

@@ -178,13 +178,13 @@ function add_orbit!(cub::Square{T}, sym::Int, params::Array{T, 1}, weight::T) wh
 
 	# getting orbit info 
 	orbit = brief_orbit_info(cub, sym, cub.num_sym_orbits[sym])
-	first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+	first_param_idx, _, _, _ = orbit_info(cub, sym, cub.num_sym_orbits[sym])
 
 	# adding weight 
-	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit+1:end])
+	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit:end])
 
 	# adding parameter
-	cub.params = vcat(cub.params[1:first_param_idx-1], params, cub.params[last_param_idx+1:end])
+	cub.params = vcat(cub.params[1:first_param_idx-1], params, cub.params[first_param_idx:end])
 
 end
 
@@ -204,13 +204,13 @@ function add_orbit!(cub::Cube{T}, sym::Int, params::Array{T, 1}, weight::T) wher
 
 	# getting orbit info 
 	orbit = brief_orbit_info(cub, sym, cub.num_sym_orbits[sym])
-	first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+	first_param_idx, _, _, _ = orbit_info(cub, sym, cub.num_sym_orbits[sym])
 
 	# adding weight 
-	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit+1:end])
+	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit:end])
 
 	# adding parameter
-	cub.params = vcat(cub.params[1:first_param_idx-1], params, cub.params[last_param_idx+1:end])
+	cub.params = vcat(cub.params[1:first_param_idx-1], params, cub.params[first_param_idx:end])
 
 end
 
@@ -230,13 +230,13 @@ function add_orbit!(cub::Pyramid{T}, sym::Int, params::Array{T, 1}, weight::T) w
 
 	# getting orbit info 
 	orbit = brief_orbit_info(cub, sym, cub.num_sym_orbits[sym])
-	first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+	first_param_idx, _, _, _ = orbit_info(cub, sym, cub.num_sym_orbits[sym])
 
 	# adding weight 
-	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit+1:end])
+	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit:end])
 
 	# adding parameter
-	cub.params = vcat(cub.params[1:first_param_idx-1], params, cub.params[last_param_idx+1:end])
+	cub.params = vcat(cub.params[1:first_param_idx-1], params, cub.params[first_param_idx:end])
 
 end
 
@@ -256,7 +256,7 @@ function add_orbit!(cub::Prism{T}, sym::Int, params::Array{T, 1}, weight::T) whe
 
 	# getting orbit info 
 	orbit = brief_orbit_info(cub, sym, cub.num_sym_orbits[sym])
-	first_param_idx, _, _, _ = orbit_info(cub, sym, sym_orbit)
+	first_param_idx, _, _, _ = orbit_info(cub, sym, cub.num_sym_orbits[sym])
 
 	# adding weight 
 	cub.orbit_weights = vcat(cub.orbit_weights[1:orbit-1], [weight], cub.orbit_weights[orbit:end])

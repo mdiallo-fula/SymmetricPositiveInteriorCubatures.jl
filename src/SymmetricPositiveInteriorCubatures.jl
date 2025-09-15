@@ -17,12 +17,13 @@ include("cubaturefiling.jl")
 using .CubatureFiling
 export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri
 
-include("initialguesses.jl")
-using .InitialGuesses
-export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri
-
 include("cubaturemanipulation.jl")
 using .CubatureManipulation
 export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!
+
+include("initialguesses.jl")
+using .InitialGuesses
+export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits!,
+       add_tri_orbits!
 
 end
