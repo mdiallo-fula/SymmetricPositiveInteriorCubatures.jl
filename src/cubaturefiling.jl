@@ -186,6 +186,12 @@ logs parameters and key performance indicators of a node elimination process ove
 * `exp`: indicates whether the parameterization is exponential 
 * `exp_trans_param`: exponential transformation parameter 
 * `sym_priorities`: vector with ith entry -> Si's elimination priority; small entry => high priority 
+
+* `prioriotize_small_weights`: indicates whether small weights were prioritized
+* `sym_orbits_prioritization`: function for prioritizing orbits within a symmetry group
+* `sym_orbits_priority_strength`: indicates the strenght of prioritization whithin the symmetry groups
+* `skippable_syms`: contains bundles of skippable symmetry groups once fully explored
+
 * `degrees`: vector of cubatures' degrees
 * `nodes`: vector of cubatures' number of nodes 
 * `total_nodes`: total number of nodes of all cubatures 
@@ -193,12 +199,36 @@ logs parameters and key performance indicators of a node elimination process ove
 * `file_path`: indicates where to log the parameters and KPIs
 
 """
-function global_benchmark_file(tol::T, max_iter::Int, conv_check_freq::Int, exp::Bool, exp_trans_param::T, 
-                        	sym_priorities::Vector{T}, degrees::Vector{Int}, nodes::Vector{Int}, total_nodes::Int, 
-                        	total_iter::Int, file_path::String) where {T}
+function global_benchmark_file(
+	tol::T, 
+	max_iter::Int, 
+	conv_check_freq::Int, 
+	exp::Bool, 
+	exp_trans_param::T, 
+    sym_priorities::Vector{T}, 
 
+	prioriotize_small_weights::Bool,
+	sym_orbits_prioritization::Function,
+	sym_orbits_priority_strength::T,
+	skippable_syms::Vector{Vector{Int}},
+
+	degrees::Vector{Int}, 
+	nodes::Vector{Int}, 
+	total_nodes::Int, 
+    total_iter::Int, 
+	file_path::String
+	) where {T}
+
+	# converting skippable_syms into a string
+	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), " ")
+
+	# loggin parameters and KPIs
 	open(file_path, "a") do file 
-		write(file, "\n$tol,$max_iter,$conv_check_freq,$exp,$exp_trans_param,$(join(sym_priorities, ";")),$(join(degrees, ";")),$(join(nodes, ";")),$total_nodes,$total_iter")
+		write(file, 
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", exp, ",", exp_trans_param, ",", 
+			  join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
+			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", join(degrees, ";"), ",", join(nodes, ";"), 
+			  ",", total_nodes, ",", total_iter))
 	end
 end
 
@@ -212,17 +242,45 @@ it also includes the symmetry distribution of the orbits
 * `max_iter`: lam maximum number of iterations allowed
 * `conv_check_freq`: lma convergence rate check frequency  
 * `sym_priorities`: vector with ith entry -> Si's elimination priority; small entry => high priority 
+
+* `prioriotize_small_weights`: indicates whether small weights were prioritized
+* `sym_orbits_prioritization`: function for prioritizing orbits within a symmetry group
+* `sym_orbits_priority_strength`: indicates the strenght of prioritization whithin the symmetry groups
+* `skippable_syms`: contains bundles of skippable symmetry groups once fully explored
+
 * `cub`: a symmetric cubature 
 * `degree`: cubature degree
 * `total_iter`: total iterations to build the cubature
 * `file_path`: indicates where to log the parameters and KPIs
 
 """
-function local_benchmark_file(tol::T, max_iter::Int, conv_check_freq::Int, sym_priorities::Vector{T}, 
-								cub::SymmetricCubature{T}, degree::Int, total_iter::Int, file_path::String) where {T}
+function local_benchmark_file(
+	tol::T, 
+	max_iter::Int, 
+	conv_check_freq::Int, 
+	sym_priorities::Vector{T}, 
 
+	prioriotize_small_weights::Bool,
+	sym_orbits_prioritization::Function,
+	sym_orbits_priority_strength::T,
+	skippable_syms::Vector{Vector{Int}},
+
+	cub::SymmetricCubature{T}, 
+	degree::Int, 
+	total_iter::Int, 
+	file_path::String
+	) where {T}
+
+	# converting skippable_syms into a string
+	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), " ")
+
+	# loggin parameters and KPIs
 	open(file_path, "a") do file 
-		write(file, "\n$tol,$max_iter,$conv_check_freq,$(cub.exp),$(cub.exp_trans_param),$(join(sym_priorities, ";")),$degree,$(cub.num_nodes),$total_iter")
+		write(file, 
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param,
+			  ",", join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
+			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", degree, ",", join(cub.num_sym_orbits, ";"), ",", 
+			  cub.num_nodes, ",", total_iter))
 	end
 end
 

@@ -1,39 +1,68 @@
 module CubatureManipulation
 
-export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!
+export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym_orbits_v1!, remove_orbits!
 
-using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, orbit_info, brief_orbit_info,
+using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, orbit_info, brief_orbit_info, cartesian_param,
                             inverse_cartesian_weight, machine_precision, NUM_SYM_PARAMS_SQR, NUM_SYM_PARAMS_CUBE,
                             NUM_SYM_PARAMS_PYR, NUM_SYM_PARAMS_PRI, NUM_SYM_ORBIT_NODES_SQR, NUM_SYM_ORBIT_NODES_CUBE, 
-                            NUM_SYM_ORBIT_NODES_PYR, NUM_SYM_ORBIT_NODES_PRI
+                            NUM_SYM_ORBIT_NODES_PYR, NUM_SYM_ORBIT_NODES_PRI, NUM_SYM_SQR
+using ..CubatureSolver: levenberg_marquardt!
+using Base.Threads
+
 
 """
-### CubatureManipulation.scale_weights
-returns a copy of the weights of `cub` scaled according to `scalers` 
+### prioritize_sym_orbits_v1!
+scales `sym_orbit_priorities` to prioritize the removal of S`sym` orbits closer to lower dimensional 
+symmetry groups; small scaler means higher priority
 
 **Input**
-* `cub`: a symmetric cubature 
-* `scalers`: an array specifying the scaler for each symmetry group
-
-**Output**
-* `scaled_weights`: cubature's weights scaled according to `scalers`
+* `cub`: symmetric cubature
+* `sym`: symmetry group 
+* `priority_strength`: maximum exponent (base 10) of a orbit weight scaler/priority
+* `sym_orbit_priorities`: priorities of the `cub`'s S`sym` orbits
 
 """
-function scale_weights(cub::SymmetricCubature{T}, scalers::Array{T, 1}) where {T}
-	@assert (length(cub.num_sym_orbits) == length(scalers)) "the number of scalers and cubature symmetry goups must be the same"
+function prioritize_sym_orbits_v1!(
+	cub::Square{T}, 
+	sym::Int, 
+	priority_strength::T,
+	sym_orbit_priorities::Vector{T}
+	) where {T}
+	@assert (1 <= sym <= NUM_SYM_SQR) "invalid symmetry group"
+	@assert (length(sym_orbit_priorities) == cub.num_sym_orbits[sym]) "there must be as many orbits priorities as there are orbits in the symmetry group"
 
-	scaled_weights = copy(cub.orbit_weights)
-
-	for sym in eachindex(scalers)
-		@assert (0 < scalers[sym]) "scalers must be positive"
-		if cub.exp
-			scaled_weights[sum(cub.num_sym_orbits[1:sym-1])+1:sum(cub.num_sym_orbits[1:sym])] .+= inverse_cartesian_weight(cub.exp, scalers[sym], exp_trans_param = cub.exp_trans_param)
-		else
-			scaled_weights[sum(cub.num_sym_orbits[1:sym-1])+1:sum(cub.num_sym_orbits[1:sym])] .*= scalers[sym]
+	if priority_strength != 0.0
+		@threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+			# orbit scaler/priority 
+			orbit_priority::T = 1
+			# orbit info
+			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+			# getting cartesian parameter
+			params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param = cub.exp_trans_param)
+			# computing orbit priority
+			if sym in [2, 3]
+				# orbit's distance^2 from square's center
+				sym == 2 ? dist_sqrd_center::T = params[1]^2 : dist_sqrd_center = 2*(params[1]^2)
+				# computing the orbit's scaler 
+				orbit_priority = 10^(priority_strength * dist_sqrd_center / 2)
+			elseif sym == 4
+				# getting cartesian coordinates 
+				x, y = [prod(params), params[2]]
+				# orbit's distance^2 from square's S2
+				dist_sqrd_S2::T = x^2
+				# orbit's distance^2 from square's S3
+				dist_sqrd_S3::T = 2*((y - x)^2)
+				# computing the orbit's scaler 
+				orbit_priority = 10^(priority_strength * minimum([dist_sqrd_S2, dist_sqrd_S3]) / 0.35) 
+			end
+			# scaling orbit's "weight"
+			if cub.exp
+				sym_orbit_priorities[sym_orbit] += inverse_cartesian_weight(cub.exp, orbit_priority; exp_trans_param = cub.exp_trans_param)
+			else
+				sym_orbit_priorities[sym_orbit] *= orbit_priority
+			end
 		end
 	end
-	
-	return scaled_weights
 end
 
 """
@@ -76,6 +105,216 @@ function remove_orbit!(cub::SymmetricCubature{T}, sym::Int, sym_orbit::Int) wher
 	cub.num_params -= last_param_idx - first_param_idx + 1
 
 	return weight
+end
+
+"""
+### prioritize_orbits
+returns elimination priorities for `cub`'s orbits within symmetry groups in `syms` 
+
+**Input**
+* `cub`: symmetry cubature
+* `syms`: target symmetry groups
+* `pioritize_small_weights`: indicate whether to prioritize orbits with smaller weights
+* `sym_priorities`: vector of numbers indicating the priority of each sym in `syms`
+* `within_sym_prioritization`: function establishing priorities whithin symmetry groups
+* `within_sym_priority_strength`: sets how prioritization the range of priorities within symmetry groups
+
+**Output**
+* `orbit_priorities`: orbit elimination priorities for orbits within symmetry groups in `syms`
+
+"""
+function prioritize_orbits(
+	cub::SymmetricCubature{T},
+	syms::Vector{Int},
+	prioriotize_small_weights::Bool, 
+	sym_priorities::Vector{T},
+	within_sym_prioritization::Function,
+	within_sym_priority_strength::T
+	) where {T}
+	@assert (length(syms) == length(sym_priorities)) "there must be many sym priorities as there are syms"
+
+	# initializing priorities 
+	orbit_priorities = ones(T, sum(cub.num_sym_orbits[syms]))
+	# updating priorities
+	for i in eachindex(syms)
+		sym = syms[i]
+		# sym orbit indices 
+		first_sym_orbit_idx = sum(cub.num_sym_orbits[1:sym-1]) + 1
+		last_sym_orbit_idx = sum(cub.num_sym_orbits[1:sym])
+		# priority indices 
+		first_priority_idx = sum(cub.num_sym_orbits[syms[1:i-1]])+1
+		last_priority_idx = sum(cub.num_sym_orbits[syms[1:i]])
+		# prioritizing small weights
+		prioriotize_small_weights ? 
+			orbit_priorities[first_priority_idx:last_priority_idx] .= cub.orbit_weights[first_sym_orbit_idx:last_sym_orbit_idx] : 
+			nothing
+		# prioritizing symmetry groups
+		if cub.exp
+			orbit_priorities[first_priority_idx:last_priority_idx] .+= inverse_cartesian_weight(cub.exp, sym_priorities[i]; exp_trans_param = cub.exp_trans_param)
+		else 
+			orbit_priorities[first_priority_idx:last_priority_idx] *= sym_priorities[i]
+		end
+		# prioritizing within symmetry groups
+		within_sym_prioritization(cub, sym, within_sym_priority_strength, orbit_priorities[first_priority_idx:last_priority_idx])
+	end
+	
+	return orbit_priorities
+end
+
+"""
+### sub_orbit_info
+takes an orbit index from the sub cubature of `cub` constrained to the symmetry groups in `syms`, 
+and returns its symmetry group and and local orbit index
+
+**Input**
+* `cub`: symmetric cubatures 
+* `syms`: symmetry groups making up the sub cubature 
+* `sub_orbit`: orbit index in the sub cubature of `cub` constrained to `syms`
+
+**Output**
+* `sym`: sub orbit's symmetry group
+* `sym_orbit`: sub orbits' index within its symmetry group
+
+"""
+function sub_orbit_info(cub::SymmetricCubature{T}, syms::Vector{Int}, sub_orbit::Int) where {T}
+	for sym in syms 
+		@assert (1 <= sym <= length(cub.num_sym_orbits)) "invalid symmetry group in syms"
+	end
+	@assert (1 <= sub_orbit <= sum(cub.num_sym_orbits[syms])) "invalid sub orbit"
+
+	# initializing sub orbit info 
+	sym::Int = 0
+	sym_orbit::Int = 0
+
+	# updating sub orbit's info 
+	for i in eachindex(syms)
+		if sub_orbit <= sum(cub.num_sym_orbits[syms[1:i]])
+			sym = syms[i]
+			sym_orbit = sub_orbit - sum(cub.num_sym_orbits[syms[1:i-1]])
+			return sym, sym_orbit
+		end
+	end		
+
+end
+
+"""
+### remove_orbits!
+removes as many orbits as possible from `cub`'s symmetry groups in `syms` according to the strategy
+(orbit prioritization) and amount of effort (number of iterations) specified by the parameters while
+the cubature being of at least degree `degree`; returns the number of lma iterations it took to 
+obtain the final cubature
+
+**Input**
+* `cub`: a symmetric cubature 
+* `degree`: cubature degree
+* `syms`: symmetry groups where to remove the orbits from  
+* `sym_priorities`: a vector where entry i corresponds to the priority of symmetry group `syms`[i]
+* `sym_orbits_prioritization`: function for prioritizing orbits within a symmetry group
+* `sym_orbits_priority_strength`: indicates the strenght of prioritization whithin the symmetry groups
+* `prioriotize_small_weights`: indicates whether to prioritize small weights
+* `skippable_syms`: contains bundles of  symmetry groups to skip once fully explored
+* `tol`: lma convergence tolerance
+* `max_iter`: maximum number of lma iterations to spend on the removal of an orbit
+* `conv_check_freq`: number of iterations after which we check lma convergence rate
+* `hist`: indicates whether to print a summary of the elimination process
+* `verbose`: indicates whether to print details about elimination process as it happens 
+
+**Output
+* `total_iter`: the number of lma iterations it took to obtain final cubature 
+
+"""
+function remove_orbits!(
+	cub::SymmetricCubature{T}, 
+	degree::Int,
+	syms::Vector{Int}, 
+	sym_priorities::Vector{T},
+	within_sym_prioritization::Function;
+	within_sym_prioritization_strength::T = 1.5,
+	prioriotize_small_weights::Bool = true,
+	skippable_syms::Vector{Vector{Int}} = [Int[]],
+	tol::T = 100*machine_precision(T), 
+	max_iter::Int = 1000, 
+	conv_check_freq::Int = 100,
+	hist::Bool = true,
+	verbose::Bool = false
+	) where {T}
+
+	@assert (length(sym_priorities) == length(syms)) "syms and sym_priorities arguments must have the same lenght" 
+	for i in eachindex(syms) 
+		@assert (1 <= syms[i] <= NUM_SYM_SQR) "there is an invalid symmetry group in syms argument"
+	end
+	for sym_bundle in skippable_syms
+		for sym in sym_bundle
+			@assert (sym in syms) "skippable symmetry groups must be in the syms argument"
+		end
+	end
+
+	# logging process
+	hist ? println("degree $degree: initial number of nodes = $(cub.num_nodes)") : nothing
+
+	# initializing the total number of iterations
+	total_iter::Int = 0
+
+	# initializing the number of explored orbits 
+	num_explored_sym_orbits::Vector{Int} = zeros(Int, length(cub.num_sym_orbits))
+	# computing orbit prioritization
+	orbit_priorities = prioritize_orbits(cub, syms, prioriotize_small_weights, sym_priorities, within_sym_prioritization, 
+										 within_sym_prioritization_strength)
+
+	# removing orbits 
+	while sum(num_explored_sym_orbits) < sum(cub.num_sym_orbits[syms]) && 1 < cub.num_orbits
+		# finding the orbit to remove 
+		sym, sym_orbit = sub_orbit_info(cub, syms, partialsortperm(orbit_priorities, sum(num_explored_sym_orbits)+1)) 
+		# logging process
+		verbose ? print("\tsym = $sym => ") : nothing
+		# removing the orbit
+		cub_copy = deepcopy(cub)
+		remove_orbit!(cub_copy, sym, sym_orbit)
+		# rearranging orbits and weights 
+		iter, res = levenberg_marquardt!(cub_copy, degree; tol = tol, max_iter = max_iter, conv_check_freq = conv_check_freq, 
+				            		   hist = verbose)
+		# updatin the number of iterations
+		total_iter += iter
+
+		if res < tol 
+			# updating cubature
+			cub.num_orbits = cub_copy.num_orbits
+			cub.num_sym_orbits = cub_copy.num_sym_orbits
+			cub.num_nodes = cub_copy.num_nodes
+			cub.num_params = cub_copy.num_params
+			cub.params = cub_copy.params
+			cub.orbit_weights = cub_copy.orbit_weights
+			# logging process
+			verbose ? println("number of nodes = $(cub.num_nodes)") : nothing
+			# resetting the number of explored orbits 
+			num_explored_sym_orbits = zeros(Int, length(cub.num_sym_orbits))
+			# updating priorities 
+			orbit_priorities = prioritize_orbits(cub, syms, prioriotize_small_weights, sym_priorities, within_sym_prioritization, 
+												 within_sym_prioritization_strength)
+		else
+			# updating the number of explored orbits 
+			num_explored_sym_orbits[sym] += 1 
+			# removing fully explored skippable syms 
+			for sym_bundle in skippable_syms
+				if sym in sym_bundle && sum(num_explored_sym_orbits[sym_bundle]) == sum(cub.num_sym_orbits[sym_bundle])
+					# removing fully explored symmetry groups from syms and their priorities
+					for i in eachindex(syms)
+						syms[i] in sym_bundle ? deleteat!(sym_priorities, i) : nothing
+					end
+					filter!(sym -> !(sym in sym_bundle), syms)
+					# updating the number of explored orbits 
+					num_explored_sym_orbits[sym] = 0
+					# updating priorities 
+					orbit_priorities = prioritize_orbits(cub, syms, prioriotize_small_weights, sym_priorities, 
+														 within_sym_prioritization, within_sym_prioritization_strength)
+				end
+			end
+		end
+	end
+
+	hist ? println("degree $degree: final number of nodes = $(cub.num_nodes), after $total_iter iterations") : nothing
+
+	return total_iter
 end
 
 """

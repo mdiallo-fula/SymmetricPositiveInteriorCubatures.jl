@@ -392,7 +392,7 @@ function tensor_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 	end
 
 	# cubature on the square 
-	sqr_cubature_folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "sqr", "compact")
+	sqr_cubature_folder_path = joinpath(@__DIR__, ".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "sqr", "compact")
     full_tensor ? cub_sqr = tensor_cubature_sqr(type, degree, false; exp_trans_param = exp_trans_param) :
                   cub_sqr = get_cubature_sqr(type, 2*(degree÷2)+1, sqr_cubature_folder_path, false; exp_trans_param = exp_trans_param)
 	
@@ -671,7 +671,7 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
         cub_tri = tensor_cubature_tri(T, degree)
     else
         # getting a cubature from Dr Worku's results (not high precision)
-        folder_path = joinpath(".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_worku", "compact") # path to folder containing cubature
+        folder_path = joinpath(@__DIR__, ".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_worku", "compact") # path to folder containing cubature
         cub_tri = get_cubature_tri(type, degree, folder_path)
     end
 	cub_tri.params /= 2 # converting parameters to the standard barycentric
