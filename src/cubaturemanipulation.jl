@@ -1,6 +1,7 @@
 module CubatureManipulation
 
-export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym_orbits_v1!, remove_orbits!
+export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym_orbits_v1!, prioritize_sym_orbits_v2!, 
+	   remove_orbits!, prioritize_sym_orbits_v11!, prioritize_sym_orbits_v21!
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, orbit_info, brief_orbit_info, cartesian_param,
                             inverse_cartesian_weight, machine_precision, NUM_SYM_PARAMS_SQR, NUM_SYM_PARAMS_CUBE,
@@ -22,12 +23,7 @@ symmetry groups; small scaler means higher priority
 * `sym_orbit_priorities`: priorities of the `cub`'s S`sym` orbits
 
 """
-function prioritize_sym_orbits_v1!(
-	cub::Square{T}, 
-	sym::Int, 
-	priority_strength::T,
-	sym_orbit_priorities::Vector{T}
-	) where {T}
+function prioritize_sym_orbits_v1!(cub::Square{T}, sym::Int, priority_strength::T, sym_orbit_priorities::Vector{T}) where {T}
 	@assert (1 <= sym <= NUM_SYM_SQR) "invalid symmetry group"
 	@assert (length(sym_orbit_priorities) == cub.num_sym_orbits[sym]) "there must be as many orbits priorities as there are orbits in the symmetry group"
 
@@ -42,8 +38,9 @@ function prioritize_sym_orbits_v1!(
 			# computing orbit priority
 			if sym in [2, 3]
 				# orbit's distance^2 from square's center
-				sym == 2 ? dist_sqrd_center::T = params[1]^2 : dist_sqrd_center = 2*(params[1]^2)
-				# computing the orbit's scaler 
+				dist_sqrd_center::T = params[1]^2 
+				sym == 3 ? dist_sqrd_center *= 2 : nothing
+				# computing the orbit's priority 
 				orbit_priority = 10^(priority_strength * dist_sqrd_center / 2)
 			elseif sym == 4
 				# getting cartesian coordinates 
@@ -52,15 +49,176 @@ function prioritize_sym_orbits_v1!(
 				dist_sqrd_S2::T = x^2
 				# orbit's distance^2 from square's S3
 				dist_sqrd_S3::T = 2*((y - x)^2)
-				# computing the orbit's scaler 
+				# computing the orbit's priority 
 				orbit_priority = 10^(priority_strength * minimum([dist_sqrd_S2, dist_sqrd_S3]) / 0.35) 
 			end
-			# scaling orbit's "weight"
+			# updating orbit's priority
 			if cub.exp
 				sym_orbit_priorities[sym_orbit] += inverse_cartesian_weight(cub.exp, orbit_priority; exp_trans_param = cub.exp_trans_param)
 			else
 				sym_orbit_priorities[sym_orbit] *= orbit_priority
 			end
+		end
+	end
+end
+
+function prioritize_sym_orbits_v11!(cub::Square{T}, sym::Int, priority_strength::T, sym_orbit_priorities::Vector{T}) where {T}
+	@assert (1 <= sym <= NUM_SYM_SQR) "invalid symmetry group"
+	@assert (0.0 <= priority_strength) "priority strenght must be non negative"
+	@assert (length(sym_orbit_priorities) == cub.num_sym_orbits[sym]) "there must be as many orbits priorities as there are orbits in the symmetry group"
+
+	if priority_strength != 0.0
+		@threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+			# orbit scaler/priority 
+			orbit_priority::T = 1
+			# orbit info
+			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+			# getting cartesian parameter
+			params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param = cub.exp_trans_param)
+			# computing orbit priority
+			if sym in [2, 3]
+				# orbit's distance^2 from square's center
+				dist_sqrd_center::T = params[1]^2 
+				sym == 3 ? dist_sqrd_center *= 2 : nothing
+				# computing the orbit's priority 
+				orbit_priority = 1 + (priority_strength * dist_sqrd_center / 2)
+			elseif sym == 4
+				# getting cartesian coordinates 
+				x, y = [prod(params), params[2]]
+				# orbit's distance^2 from square's S2
+				dist_sqrd_S2::T = x^2
+				# orbit's distance^2 from square's S3
+				dist_sqrd_S3::T = 2*((y - x)^2)
+				# computing the orbit's priority 
+				orbit_priority = 1 + (priority_strength * minimum([dist_sqrd_S2, dist_sqrd_S3]) / 0.35) 
+			end
+			# updating orbit's priority
+			if cub.exp
+				sym_orbit_priorities[sym_orbit] += inverse_cartesian_weight(cub.exp, orbit_priority; exp_trans_param = cub.exp_trans_param)
+			else
+				sym_orbit_priorities[sym_orbit] *= orbit_priority
+			end
+		end
+	end
+end
+
+function prioritize_sym_orbits_v1!(cub::Pyramid{T}, sym::Int, priority_strength::T, sym_orbit_priorities::Vector{T}) where {T}
+	@assert (1 <= sym <= NUM_SYM_SQR) "invalid symmetry group"
+	@assert (length(sym_orbit_priorities) == cub.num_sym_orbits[sym]) "there must be as many orbits priorities as there are orbits in the symmetry group"
+
+	if priority_strength != 0.0
+		@threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+			# orbit scaler/priority 
+			orbit_priority::T = 1
+			# orbit info
+			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+			# getting cartesian parameter
+			params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param = cub.exp_trans_param)
+			# computing orbit priority
+			if sym == 1
+				# orbit's distance^2 from pyramid's base 
+				dist_sqrd_base::T = (2*params[1])^2
+				# computing the orbit's priority 
+				orbit_priority = 10^(priority_strength * dist_sqrd_base / 4)
+			elseif 2 <= sym <= 3
+				# orbit's distance^2 from pyramid's central axis
+				dist_sqrd_central_axis::T = (params[1]*(1 - params[2]))^2 
+				sym == 3 ? dist_sqrd_central_axis *= 2 : nothing
+				# computing the orbit's priority 
+				orbit_priority = 10^(priority_strength * dist_sqrd_central_axis / 2)
+			else
+				# getting cartesian coordinates 
+				x, y = [prod(params[1:2]), params[2]] * (1 - params[3])
+				# orbit's distance^2 from pyramid's S2
+				dist_sqrd_S2::T = x^2
+				# orbit's distance^2 from pyramid's S3
+				dist_sqrd_S3::T = 2*((y - x)^2)
+				# computing the orbit's priority 
+				orbit_priority = 10^(priority_strength * minimum([dist_sqrd_S2, dist_sqrd_S3]) / 0.35) 
+			end
+			# updating orbit's priority
+			if cub.exp
+				sym_orbit_priorities[sym_orbit] += inverse_cartesian_weight(cub.exp, orbit_priority; exp_trans_param = cub.exp_trans_param)
+			else
+				sym_orbit_priorities[sym_orbit] *= orbit_priority
+			end
+		end
+	end
+end
+
+"""
+### prioritize_sym_orbits_v2!
+scales `sym_orbit_priorities` to prioritize the removal of S`sym` orbits closer to lower dimensional 
+symmetry groups, except for S4 where orbits with an angle closer to 90 degrees are removed first
+
+**Input**
+* `cub`: symmetric cubature
+* `sym`: symmetry group 
+* `priority_strength`: maximum exponent (base 10) of a orbit weight scaler/priority
+* `sym_orbit_priorities`: priorities of the `cub`'s S`sym` orbits
+
+"""
+function prioritize_sym_orbits_v2!(
+	cub::Square{T}, 
+	sym::Int, 
+	priority_strength::T,
+	sym_orbit_priorities::Vector{T}
+	) where {T}
+	@assert (1 <= sym <= NUM_SYM_SQR) "invalid symmetry group"
+	@assert (length(sym_orbit_priorities) == cub.num_sym_orbits[sym]) "there must be as many orbits priorities as there are orbits in the symmetry group"
+
+	if priority_strength != 0.0 
+		if sym == 4 
+			@threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+				# orbit's cartesian parameters 
+				first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+				params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param = cub.exp_trans_param)
+				# orbit's angle 
+				angle::T =  atan(params[2] / prod(params))
+				# orbit priority 
+				orbit_priority::T = 10^(priority_strength*(π/2 - angle)/(π/4))
+				# updating orbit's priority
+				if cub.exp
+					sym_orbit_priorities[sym_orbit] += inverse_cartesian_weight(cub.exp, orbit_priority; exp_trans_param = cub.exp_trans_param)
+				else
+					sym_orbit_priorities[sym_orbit] *= orbit_priority
+				end
+			end
+		else 
+			prioritize_sym_orbits_v1!(cub, sym, priority_strength, sym_orbit_priorities)
+		end
+	end
+end
+
+function prioritize_sym_orbits_v21!(
+	cub::Square{T}, 
+	sym::Int, 
+	priority_strength::T,
+	sym_orbit_priorities::Vector{T}
+	) where {T}
+	@assert (1 <= sym <= NUM_SYM_SQR) "invalid symmetry group"
+	@assert (0.0 <= priority_strength) "priority strenght must be non negative"
+	@assert (length(sym_orbit_priorities) == cub.num_sym_orbits[sym]) "there must be as many orbits priorities as there are orbits in the symmetry group"
+
+	if priority_strength != 0.0 
+		if sym == 4 
+			@threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+				# orbit's cartesian parameters 
+				first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+				params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param = cub.exp_trans_param)
+				# orbit's angle 
+				angle::T =  atan(params[2] / prod(params))
+				# orbit priority 
+				orbit_priority::T = 1 + (priority_strength*(π/2 - angle)/(π/4))
+				# updating orbit's priority
+				if cub.exp
+					sym_orbit_priorities[sym_orbit] += inverse_cartesian_weight(cub.exp, orbit_priority; exp_trans_param = cub.exp_trans_param)
+				else
+					sym_orbit_priorities[sym_orbit] *= orbit_priority
+				end
+			end
+		else 
+			prioritize_sym_orbits_v1!(cub, sym, priority_strength, sym_orbit_priorities)
 		end
 	end
 end

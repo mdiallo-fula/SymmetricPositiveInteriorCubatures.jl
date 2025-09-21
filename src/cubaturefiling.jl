@@ -220,12 +220,12 @@ function global_benchmark_file(
 	) where {T}
 
 	# converting skippable_syms into a string
-	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), " ")
+	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), ";")
 
 	# loggin parameters and KPIs
 	open(file_path, "a") do file 
 		write(file, 
-			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", exp, ",", exp_trans_param, ",", 
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", exp, ",", exp_trans_param, ",",
 			  join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
 			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", join(degrees, ";"), ",", join(nodes, ";"), 
 			  ",", total_nodes, ",", total_iter))
@@ -272,12 +272,12 @@ function local_benchmark_file(
 	) where {T}
 
 	# converting skippable_syms into a string
-	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), " ")
+	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), ";")
 
 	# loggin parameters and KPIs
 	open(file_path, "a") do file 
 		write(file, 
-			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param,
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param,  ",",
 			  ",", join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
 			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", degree, ",", join(cub.num_sym_orbits, ";"), ",", 
 			  cub.num_nodes, ",", total_iter))

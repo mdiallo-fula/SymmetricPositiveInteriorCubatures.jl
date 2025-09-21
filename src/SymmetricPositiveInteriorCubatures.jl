@@ -20,7 +20,8 @@ export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cub
 
 include("cubaturemanipulation.jl")
 using .CubatureManipulation
-export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym_orbits_v1!, remove_orbits!
+export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym_orbits_v1!, remove_orbits!,
+       prioritize_sym_orbits_v2!, prioritize_sym_orbits_v11!, prioritize_sym_orbits_v21!
 
 include("initialguesses.jl")
 using .InitialGuesses
