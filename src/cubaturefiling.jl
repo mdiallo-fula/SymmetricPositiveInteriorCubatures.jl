@@ -277,8 +277,8 @@ function local_benchmark_file(
 	# loggin parameters and KPIs
 	open(file_path, "a") do file 
 		write(file, 
-			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param,  ",",
-			  ",", join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param, ",", 
+			  join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
 			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", degree, ",", join(cub.num_sym_orbits, ";"), ",", 
 			  cub.num_nodes, ",", total_iter))
 	end
