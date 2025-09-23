@@ -185,7 +185,11 @@ logs parameters and key performance indicators of a node elimination process ove
 * `conv_check_freq`: lma convergence rate check frequency  
 * `exp`: indicates whether the parameterization is exponential 
 * `exp_trans_param`: exponential transformation parameter 
-* `sym_priorities`: vector with ith entry -> Si's elimination priority; small entry => high priority 
+
+* `initialization`: specifies how the initial is constructed
+
+* `sym_bundles`: specifies symmetry group bundles in the order of removal 
+* `sym_bundle_priorities`: specifies symmetry groups priority for each bundle in `syms`
 
 * `prioriotize_small_weights`: indicates whether small weights were prioritized
 * `sym_orbits_prioritization`: function for prioritizing orbits within a symmetry group
@@ -204,8 +208,12 @@ function global_benchmark_file(
 	max_iter::Int, 
 	conv_check_freq::Int, 
 	exp::Bool, 
-	exp_trans_param::T, 
-    sym_priorities::Vector{T}, 
+	exp_trans_param::T,
+
+	initialization::String,
+
+	sym_bundles::Vector{Vector{Int}},
+    sym_bundle_priorities::Vector{Vector{T}}, 
 
 	prioriotize_small_weights::Bool,
 	sym_orbits_prioritization::Function,
@@ -219,14 +227,17 @@ function global_benchmark_file(
 	file_path::String
 	) where {T}
 
-	# converting skippable_syms into a string
+	# converting syms, sym_priorities, and skippable_syms into a string
+	sym_bundles_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", sym_bundles), ";")
+	sym_bundle_priorities_str = join(map(priority_bundle -> "[$(join(priority_bundle, ";"))]", sym_bundle_priorities), ";")
 	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), ";")
+	
 
 	# loggin parameters and KPIs
 	open(file_path, "a") do file 
 		write(file, 
-			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", exp, ",", exp_trans_param, ",",
-			  join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", exp, ",", exp_trans_param, ",", initialization, ",", 
+			  sym_bundles_str, ",", sym_bundle_priorities_str, ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
 			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", join(degrees, ";"), ",", join(nodes, ";"), 
 			  ",", total_nodes, ",", total_iter))
 	end
@@ -240,8 +251,12 @@ it also includes the symmetry distribution of the orbits
 **Input**
 * `tol`: lma tolerance
 * `max_iter`: lam maximum number of iterations allowed
-* `conv_check_freq`: lma convergence rate check frequency  
-* `sym_priorities`: vector with ith entry -> Si's elimination priority; small entry => high priority 
+* `conv_check_freq`: lma convergence rate check frequency 
+
+* `initialization`: specifies how the initial is constructed
+
+* `sym_bundles`: specifies symmetry group bundles in the order of removal 
+* `sym_bundle_priorities`: specifies symmetry groups priority for each bundle in `syms`
 
 * `prioriotize_small_weights`: indicates whether small weights were prioritized
 * `sym_orbits_prioritization`: function for prioritizing orbits within a symmetry group
@@ -257,8 +272,12 @@ it also includes the symmetry distribution of the orbits
 function local_benchmark_file(
 	tol::T, 
 	max_iter::Int, 
-	conv_check_freq::Int, 
-	sym_priorities::Vector{T}, 
+	conv_check_freq::Int,
+
+	initialization::String,
+
+	sym_bundles::Vector{Vector{Int}},
+    sym_bundle_priorities::Vector{Vector{T}}, 
 
 	prioriotize_small_weights::Bool,
 	sym_orbits_prioritization::Function,
@@ -271,14 +290,16 @@ function local_benchmark_file(
 	file_path::String
 	) where {T}
 
-	# converting skippable_syms into a string
+	# converting syms, sym_priorities, and skippable_syms into a string
+	sym_bundles_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", sym_bundles), ";")
+	sym_bundle_priorities_str = join(map(priority_bundle -> "[$(join(priority_bundle, ";"))]", sym_bundle_priorities), ";")
 	skippable_syms_str = join(map(sym_bundle -> "[$(join(sym_bundle, ";"))]", skippable_syms), ";")
 
 	# loggin parameters and KPIs
 	open(file_path, "a") do file 
 		write(file, 
-			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param, ",", 
-			  join(sym_priorities, ";"), ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
+			  string("\n", T, ",", tol, ",", max_iter, ",", conv_check_freq, ",", cub.exp, ",", cub.exp_trans_param, ",", initialization, ",", 
+			  sym_bundles_str, ",", sym_bundle_priorities_str, ",", prioriotize_small_weights, ",", nameof(sym_orbits_prioritization), ",",
 			  sym_orbits_priority_strength, ",", skippable_syms_str, ",", degree, ",", join(cub.num_sym_orbits, ";"), ",", 
 			  cub.num_nodes, ",", total_iter))
 	end

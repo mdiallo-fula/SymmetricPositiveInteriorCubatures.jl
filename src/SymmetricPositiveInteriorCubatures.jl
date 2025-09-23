@@ -26,6 +26,6 @@ export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym
 include("initialguesses.jl")
 using .InitialGuesses
 export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits!,
-       add_tri_orbits!
+       add_tri_orbits!, geometric_cubature_pyr
 
 end
