@@ -108,3 +108,4 @@ Float64,2.220446049250313e-14,2000,150,false,0.01,tensor_cubature_pyr:!full_tens
 Float64,2.220446049250313e-14,2000,150,false,0.01,tensor_cubature_pyr:!full_tensor,[1;2;3;4],[1.0e6;1000.0;1000.0;1.0],true,prioritize_sym_orbits_v11!,5.0,[4];[3;2],7,4;3;4;0,32,4852
 Float64,2.220446049250313e-14,2000,150,false,0.01,tensor_cubature_pyr:!full_tensor,[1;2;3;4],[1.0e6;1000.0;1000.0;1.0],true,prioritize_sym_orbits_v11!,5.0,[4];[3;2],8,3;3;6;1,47,16004
 Float64,2.220446049250313e-14,2000,150,false,0.01,tensor_cubature_pyr:!full_tensor,[1;2;3;4],[1.0e6;1000.0;1000.0;1.0],true,prioritize_sym_orbits_v11!,5.0,[4];[3;2],9,4;4;7;1,56,21681
+Float64,2.220446049250313e-14,2000,150,false,0.01,tensor_cubature_pyr:!full_tensor,[1;2;3;4],[1.0e6;1000.0;1000.0;1.0],true,prioritize_sym_orbits_v11!,5.0,[4];[3;2],10,5;4;9;3,81,34775
