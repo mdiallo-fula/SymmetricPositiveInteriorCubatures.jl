@@ -1,7 +1,7 @@
 module InitialGuesses
 
 export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits!,
-	   add_tri_orbits!
+	   add_tri_orbits!, geometric_cubature_pyr
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, DEFAULT_EXP_TRANS_PARAM,
                             inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info,
@@ -259,6 +259,58 @@ function triangle_map(coords::Vector{T}) where {T<:Number}
 end
 
 """
+### add_tri_orbits!
+adds a triangle cubature of degree `degree` to `cub`, a cubature on the pryramid
+
+**Input**
+* `cub`: a symmetric cubature on the pyramid
+* `degree`: degree of symmetric cubature on the triangle
+* `tri_folder_path`: folder containing symmetric cubatures on the triangle
+
+"""
+function add_tri_orbits!(cub::Pyramid{T}, degree::Int, tri_folder_path::String) where {T}
+	@assert (0 < degree) "triangle cubature degree must be positive"
+
+	# finding the filename of the tetrahedra cubature of the right degree 
+	filename_pattern = r"^tri_q" * "$degree" * r"_n[0-9]+_ext\.dat$"
+	filename = ""
+	for file in readdir(tri_folder_path)
+		if occursin(filename_pattern, file)
+			filename = file 
+			break
+		end
+	end
+	@assert (filename != "") "triangle cubature of degree $degree not found"
+	file_path = joinpath(tri_folder_path, filename)
+
+	# adding tetrahedra cubature nodes to the pyramid 
+	open(file_path, "r") do file 
+		for (i, line) in enumerate(eachline(file))
+			# skipping to coordinates and weights lines
+			i < 5 ? continue : nothing
+			# getting node coordinates and weight
+			coords_weight = get_decimals(T, line)
+			# mapping coordinates
+			mapped_coords = triangle_map(coords_weight[1:2])
+			# the node goes to the S1 symmetry group go the pyramid
+			if abs(mapped_coords[1]) < machine_precision(T)
+				z = (mapped_coords[2] + 1) / 2
+				params = inverse_cartesian_param.(cub.exp, [z]; exp_trans_param = cub.exp_trans_param)
+				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
+				add_orbit!(cub, 1, params, weight*sqrt(2))
+			# the node goes to the pyramid's S3 symmetry group
+			elseif 0 < mapped_coords[1]
+				y = mapped_coords[1] / ((1 - mapped_coords[2]) / 2)
+				z = (mapped_coords[2] + 1) / 2
+				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
+				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
+				add_orbit!(cub, 3, params, weight*sqrt(2))
+			end
+		end
+	end
+end
+
+"""
 ### add_tet_orbits!
 adds a tetrahedra cubature of degree `degree` to `cub`, a cubature on the pryramid
 
@@ -300,7 +352,7 @@ function add_tet_orbits!(cub::Pyramid{T}, degree::Int, tet_folder_path::String) 
 				z = (mapped_coords[3] + 1) / 2
 				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
 				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
-				add_orbit!(cub, 2, params, weight)
+				add_orbit!(cub, 2, params, weight/2)
 			# the node goes to the pyramid's S4 symmetry group
 			elseif 0 < mapped_coords[1]
 				x = mapped_coords[1] / mapped_coords[2]
@@ -308,62 +360,43 @@ function add_tet_orbits!(cub::Pyramid{T}, degree::Int, tet_folder_path::String) 
 				z = (mapped_coords[3] + 1) / 2
 				params = inverse_cartesian_param.(cub.exp, [x, y, z]; exp_trans_param = cub.exp_trans_param)
 				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
-				add_orbit!(cub, 4, params, weight)
+				add_orbit!(cub, 4, params, weight/2)
 			end
 		end
 	end
 end
 
 """
-### add_tri_orbits!
-adds a triangle cubature of degree `degree` to `cub`, a cubature on the pryramid
+### InitialGuesses.geometric_cubature_pyr
+returns a symmetric cubature of degree `degree` on the pyramid that is constructed via cubatures on the same
+degree on the tetrahedra and triangle from Dr Worku's results
 
 **Input**
-* `cub`: a symmetric cubature on the pyramid
-* `degree`: degree of symmetric cubature on the triangle
-* `tri_folder_path`: folder containing symmetric cubatures on the triangle
+* `type`: type of cubature parameters and weights
+* `degree`: cubature degree 
+* `exp`: indicates whether the cubature should be parameterized exponentially
+* `exp_trans_param`: exponenetial to cartesian transformation parameter 
+
+**Output**
+* `cub`: a symmmetric cubature of degree `degree` on the pyramid
 
 """
-function add_tri_orbits!(cub::Pyramid{T}, degree::Int, tri_folder_path::String) where {T}
-	@assert (0 < degree) "triangle cubature degree must be positive"
+function geometric_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM) where {T}
+	@assert (0 < degree) "cubature degree must be positive"
 
-	# finding the filename of the tetrahedra cubature of the right degree 
-	filename_pattern = r"^tri_q" * "$degree" * r"_n[0-9]+_ext\.dat$"
-	filename = ""
-	for file in readdir(tri_folder_path)
-		if occursin(filename_pattern, file)
-			filename = file 
-			break
-		end
-	end
-	@assert (filename != "") "triangle cubature of degree $degree not found"
-	file_path = joinpath(tri_folder_path, filename)
+	# initializing cubature 
+	cub = Pyramid{type}(;exp = exp, exp_trans_param = exp_trans_param)
 
-	# adding tetrahedra cubature nodes to the pyramid 
-	open(file_path, "r") do file 
-		for (i, line) in enumerate(eachline(file))
-			# skipping to coordinates and weights lines
-			i < 5 ? continue : nothing
-			# getting node coordinates and weight
-			coords_weight = get_decimals(T, line)
-			# mapping coordinates
-			mapped_coords = triangle_map(coords_weight[1:2])
-			# the node goes to the S1 symmetry group go the pyramid
-			if abs(mapped_coords[1]) < machine_precision(T)
-				z = (mapped_coords[2] + 1) / 2
-				params = inverse_cartesian_param.(cub.exp, [z]; exp_trans_param = cub.exp_trans_param)
-				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
-				add_orbit!(cub, 1, params, weight)
-			# the node goes to the pyramid's S3 symmetry group
-			elseif 0 < mapped_coords[1]
-				y = mapped_coords[1] / ((1 - mapped_coords[2]) / 2)
-				z = (mapped_coords[2] + 1) / 2
-				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
-				weight = inverse_cartesian_weight(cub.exp, coords_weight[end]; exp_trans_param = cub.exp_trans_param)
-				add_orbit!(cub, 3, params, weight)
-			end
-		end
-	end
+	# adding triangle cubature 
+	add_tri_orbits!(cub, degree, joinpath(@__DIR__, "..", "data", "building-blocks", "tri_worku", "expanded"))
+
+	# dowscaling the weights of triangle cubature 
+	cub.orbit_weights *= machine_precision(type)
+
+	# adding tetrahedra cubature 
+	add_tet_orbits!(cub, degree, joinpath(@__DIR__, "..", "data", "building-blocks", "tet_worku", "expanded"))
+
+	return cub
 end
 
 """
@@ -392,7 +425,7 @@ function tensor_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 	end
 
 	# cubature on the square 
-	sqr_cubature_folder_path = joinpath(@__DIR__, ".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "sqr", "compact")
+	sqr_cubature_folder_path = joinpath(@__DIR__, "..", "data", "building-blocks", "sqr", "compact")
     full_tensor ? cub_sqr = tensor_cubature_sqr(type, degree, false; exp_trans_param = exp_trans_param) :
                   cub_sqr = get_cubature_sqr(type, 2*(degree÷2)+1, sqr_cubature_folder_path, false; exp_trans_param = exp_trans_param)
 	
@@ -671,7 +704,7 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
         cub_tri = tensor_cubature_tri(T, degree)
     else
         # getting a cubature from Dr Worku's results (not high precision)
-        folder_path = joinpath(@__DIR__, ".", "SymmetricPositiveInteriorCubatures.jl", "data", "building-blocks", "tri_worku", "compact") # path to folder containing cubature
+        folder_path = joinpath(@__DIR__, "..", "data", "building-blocks", "tri_worku", "compact") # path to folder containing cubature
         cub_tri = get_cubature_tri(type, degree, folder_path)
     end
 	cub_tri.params /= 2 # converting parameters to the standard barycentric

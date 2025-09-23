@@ -1,0 +1,2 @@
+type,tol,max_iter,con_freq_check,exp,exp_trans_param,initial_guess,sym_bundles,sym_bundle_priorities,prioritize_small_weights,sym_orbits_prioritization,sym_orbits_priority_strength,skippable_syms,degrees,nodes,total_nodes,total_iter
+Float64,2.220446049250313e-14,1000,100,false,0.01,tensor_cubature_sqr,[1;2;3;4],[1.0e10;100000.0;100000.0;1.0],true,prioritize_sym_orbits_v11!,0.0,[4];[3;2],17;19,61;72,133,6576
