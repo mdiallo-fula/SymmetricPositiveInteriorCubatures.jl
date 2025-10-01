@@ -41,7 +41,7 @@ function prioritize_sym_orbits_v1!(cub::Square{T}, sym::Int, priority_strength::
 			if sym in [2, 3]
 				# orbit's distance^2 from square's S1
 				dist_sqrd_S1::T = params[1]^2 
-				sym == 3 ? dist_sqrd_center *= 2 : nothing
+				sym == 3 ? dist_sqrd_S1 *= 2 : nothing
 				# computing the orbit's priority 
 				sym != 3 ? orbit_priority = 10^(priority_strength * dist_sqrd_S1) : orbit_priority = 10^(priority_strength * dist_sqrd_S1 / 2)
 			elseif sym == 4
@@ -180,12 +180,12 @@ function prioritize_sym_orbits_v11!(cub::Cube{T}, sym::Int, priority_strength::T
 			# computing orbit priority
 			if 2 <= sym <= 4
 				# orbit's distance^2 from cube's center
-				dist_sqrd_center::T = params[1]^2 
-				sym == 3 ? dist_sqrd_center *= 3 : (sym == 4 ? dist_sqrd_center *= 2 : nothing)
+				dist_sqrd_S1::T = params[1]^2 
+				sym == 3 ? dist_sqrd_S1 *= 3 : (sym == 4 ? dist_sqrd_S1 *= 2 : nothing)
 				# computing the orbit's priority 
-				sym == 2 ? orbit_priority = 1 + (priority_strength * dist_sqrd_center) : nothing
-				sym == 3 ? orbit_priority = 1 + (priority_strength * dist_sqrd_center / 3) : nothing
-				sym == 4 ? orbit_priority = 1 + (priority_strength * dist_sqrd_center / 2) : nothing
+				sym == 2 ? orbit_priority = 1 + (priority_strength * dist_sqrd_S1) : nothing
+				sym == 3 ? orbit_priority = 1 + (priority_strength * dist_sqrd_S1 / 3) : nothing
+				sym == 4 ? orbit_priority = 1 + (priority_strength * dist_sqrd_S1 / 2) : nothing
 			elseif sym == 5
 				# getting cartesian coordinates 
 				x, y = [prod(params), params[2]]
@@ -512,7 +512,7 @@ function prioritize_sym_orbits_v21!(
 				end
 			end
 		else 
-			prioritize_sym_orbits_v1!(cub, sym, priority_strength, sym_orbit_priorities)
+			prioritize_sym_orbits_v11!(cub, sym, priority_strength, sym_orbit_priorities)
 		end
 	end
 end
@@ -724,7 +724,7 @@ function remove_orbits!(
 		remove_orbit!(cub_copy, sym, sym_orbit)
 		# rearranging orbits and weights 
 		iter, res = levenberg_marquardt!(cub_copy, degree; tol = tol, max_iter = max_iter, conv_check_freq = conv_check_freq, 
-				            		   hist = verbose)
+				            		   hist = verbose, verbose = false)
 		# updatin the number of iterations
 		total_iter += iter
 

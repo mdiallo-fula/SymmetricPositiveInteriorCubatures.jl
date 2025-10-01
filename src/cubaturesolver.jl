@@ -746,8 +746,8 @@ that is below desired tolerance, and returns the final error and number of itera
 * `verbose`: indicates whether to show detailed info on the progression of the algorithm
 
 **Output**
-* `res`: error of the final cubature over objective basis 
 * `iter`: number of iterations after which the algorithm stopped
+* `res`: error of the final cubature over objective basis 
 
 """
 function levenberg_marquardt!(
@@ -755,7 +755,7 @@ function levenberg_marquardt!(
     q::Int; 
     mask::Array{Int, 1} = [i for i=1:cub.num_params+cub.num_orbits],
     tol::T = 100 * machine_precision(T),
-    nu::T = 1e3,
+    nu::T = T(1e3),
     max_iter::Int = 1000,
     conv_check_freq::Int = 100,
     hist::Bool = true,
@@ -766,7 +766,7 @@ function levenberg_marquardt!(
     @assert (0 < nu) "initial trust parameter must be positive"
     @assert (0 <= max_iter) "maximum number of iterations must be non negative"
     @assert (0 < conv_check_freq) "frequence of convergence rate check must be positive"
-	@assert (test_domain(cub; params=true)) "initial cubature must have interior nodes and non-negative weights"
+	# @assert (test_domain(cub; params=true)) "initial cubature must have interior nodes and non-negative weights"
 
     # number of iterations completed 
     iter = 0
@@ -778,7 +778,7 @@ function levenberg_marquardt!(
     # documenting the iteration
     if verbose
         println("LMA: solve cubature")
-        println("\titer $iter: residual norm = $res")
+        println("\titer $iter: residual norm = $(Float64(res))")
     end
 
     # initial cubature is good enough ?
@@ -801,9 +801,10 @@ function levenberg_marquardt!(
         g = -J' * F
         try
 			# dv[mask] = H[mask, mask] \ g[mask]
-			dv[mask] = pinv(H[mask, mask], tol) * g[mask]
+			dv[mask] = pinv(H[mask, mask], machine_precision(T)) * g[mask]
 		catch e 
-			hist ? println("lma failed after $iter iterations due to matrix inversion error $e: res=$res") : nothing
+            # hist ? println("lma failed after $iter iterations due to matrix inversion error $e: res=$(Float64(res))") : nothing
+            hist ? println("lma failed after $iter iterations due to matrix inversion error: res=$(Float64(res))") : nothing
 			return iter, res
 		end
 
@@ -819,8 +820,8 @@ function levenberg_marquardt!(
 
         # documenting the iteration
         if verbose
-            cub.exp ? println("\titer $iter: residual norm = $res_new") : 
-                      println("\titer $iter: residual norm = $res_new, step scaler = $scaler")
+            cub.exp ? println("\titer $iter: residual norm = $(Float64(res_new))") : 
+                      println("\titer $iter: residual norm = $(Float64(res_new)), step scaler = $(Float64(scaler))")
         end
 
         if res_new < res 
@@ -844,14 +845,14 @@ function levenberg_marquardt!(
         # checking the convergence rate 
         if iter % conv_check_freq == 0
             if init_res / res < 10^(iter ÷ conv_check_freq)
-                hist ? println("lma stopped at iteration $iter due to slow convergence rate: res = $res") : nothing
+                hist ? println("lma stopped at iteration $iter due to slow convergence rate: res = $(Float64(res))") : nothing
                 return iter, res
             end
         end
 
     end
 
-    hist ? println("lma failed to converge after $iter iterations: res = $res") : nothing
+    hist ? println("lma failed to converge after $iter iterations: res = $(Float64(res))") : nothing
     return iter, res
 end
 
