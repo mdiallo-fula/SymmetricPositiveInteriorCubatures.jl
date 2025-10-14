@@ -21,11 +21,13 @@ export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cub
 include("cubaturemanipulation.jl")
 using .CubatureManipulation
 export scale_weights, remove_orbit!, make_rand_orbit, add_orbit!, prioritize_sym_orbits_v1!, remove_orbits!,
-       prioritize_sym_orbits_v2!, prioritize_sym_orbits_v11!, prioritize_sym_orbits_v21!
+       prioritize_sym_orbits_v2!, prioritize_sym_orbits_v11!, prioritize_sym_orbits_v21!, prioritize_sym_orbits_v3!,
+       prioritize_sym_orbits_v31!, prioritize_sym_orbits_v32!, prioritize_sym_orbits_v4!, prioritize_sym_orbits_v41!,
+	prioritize_sym_orbits_v42!, prioritize_sym_orbits_v12!, prioritize_sym_orbits_v110!, prioritize_sym_orbits_v111!
 
 include("initialguesses.jl")
 using .InitialGuesses
-export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits_v2!,
-       add_tri_orbits_v2!, geometric_cubature_pyr, tensor_cubature_tri
+export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits!,
+       add_tri_orbits!, tensor_cubature_tri, geometric_cubature_pyr_v1, geometric_cubature_pyr_v2
 
 end

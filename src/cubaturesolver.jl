@@ -364,39 +364,81 @@ returns the vandermonde matrix for a degree `q` cubature on the pyramid with poi
 * `dVdx`, `dVdy`, `dVdz`: partial derivatives of the vandermonde matrix
 
 """
+# function vandermonde_pyramid(q::Int, nodes::Array{T}; compute_grad::Bool=true) where {T<:Number}
+#  	@assert (0 <= q) "the cubature's degree must be non negative"
+
+# 	# determining the number of equations
+# 	num_cols = 0 
+# 	for k=0:q
+# 		num_cols += Int((floor((q - k) / 4) + 1) * (floor((q - k) / 2) - floor((q - k) / 4) + 1))
+# 	end
+
+# 	# initializing Vandermonde and derivatives with the first column
+# 	V = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdx = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdy = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdz = zeros(T, (size(nodes, 2), num_cols))
+
+# 	# updating Vandermonde and derivative
+# 	num_prev_cols = 0 # number of columns already updated
+# 	for k=0:q
+# 		k > 0 ? num_prev_cols += Int((floor((q - k + 1) / 4) + 1) * (floor((q - k + 1) / 2) - floor((q - k + 1) / 4) + 1)) : nothing
+# 		@threads for xy_col = 1:Int((floor((q-k) / 4) + 1) * (floor((q-k) / 2) - floor((q-k) / 4) + 1))
+#             col = num_prev_cols + xy_col
+#             x_degree, y_degree = index2polynomial_sqr(q-k, xy_col)
+#             V[:, col] = ψ_pyramid(nodes, x_degree, y_degree, k)
+#             if compute_grad
+#                 dψdx, dψdy, dψdz = ∇ψ_pyramid(nodes, x_degree, y_degree, k)
+#                 dVdx[:, col] = dψdx
+#                 dVdy[:, col] = dψdy
+#                 dVdz[:, col] = dψdz
+#             end
+# 		end
+# 	end
+
+# 	return V, dVdx, dVdy, dVdz
+# end
+
 function vandermonde_pyramid(q::Int, nodes::Array{T}; compute_grad::Bool=true) where {T<:Number}
- 	@assert (0 <= q) "the cubature's degree must be non negative"
+    @assert (0 <= q) "the cubature's degree must be non negative"
 
-	# determining the number of equations
-	num_cols = 0 
-	for k=0:q
-		num_cols += Int((floor((q - k) / 4) + 1) * (floor((q - k) / 2) - floor((q - k) / 4) + 1))
-	end
+    # determining the number of equations
+    num_cols = 0
+    for k=0:q
+        num_cols += Int((floor((q - k) / 4) + 1) * (floor((q - k) / 2) - floor((q - k) / 4) + 1))
+    end
 
-	# initializing Vandermonde and derivatives with the first column
-	V = zeros(T, (size(nodes, 2), num_cols))
-	dVdx = zeros(T, (size(nodes, 2), num_cols))
-	dVdy = zeros(T, (size(nodes, 2), num_cols))
-	dVdz = zeros(T, (size(nodes, 2), num_cols))
+    # initializing Vandermonde and derivatives with the first column
+    V = zeros(T, (size(nodes, 2), num_cols))
+    dVdx = zeros(T, (size(nodes, 2), num_cols))
+    dVdy = zeros(T, (size(nodes, 2), num_cols))
+    dVdz = zeros(T, (size(nodes, 2), num_cols))
 
-	# updating Vandermonde and derivative
-	num_prev_cols = 0 # number of columns already updated
-	for k=0:q
-		k > 0 ? num_prev_cols += Int((floor((q - k + 1) / 4) + 1) * (floor((q - k + 1) / 2) - floor((q - k + 1) / 4) + 1)) : nothing
-		@threads for xy_col = 1:Int((floor((q-k) / 4) + 1) * (floor((q-k) / 2) - floor((q-k) / 4) + 1))
-            col = num_prev_cols + xy_col
-            x_degree, y_degree = index2polynomial_sqr(q-k, xy_col)
-            V[:, col] = ψ_pyramid(nodes, x_degree, y_degree, k)
-            if compute_grad
-                dψdx, dψdy, dψdz = ∇ψ_pyramid(nodes, x_degree, y_degree, k)
-                dVdx[:, col] = dψdx
-                dVdy[:, col] = dψdy
-                dVdz[:, col] = dψdz
+    # building an array of polynomial degrees
+    polynomials = Vector{Tuple{Int, Int, Int}}(undef, num_cols)
+    poly_idx = 1
+    for i = 0:2:q
+        for j = i:2:q-i
+            for k = 0:q-i-j
+                polynomials[poly_idx] = (i, j, k)
+                poly_idx += 1
             end
-		end
-	end
+        end
+    end
 
-	return V, dVdx, dVdy, dVdz
+    # updating Vandermonde and derivative
+    @threads for col in eachindex(polynomials)
+        i, j, k = polynomials[col]
+        V[:, col] = ψ_pyramid(nodes, i, j, k)
+        if compute_grad
+            dψdx, dψdy, dψdz = ∇ψ_pyramid(nodes, i, j, k)
+            dVdx[:, col] = dψdx
+            dVdy[:, col] = dψdy
+            dVdz[:, col] = dψdz
+        end
+    end
+
+    return V, dVdx, dVdy, dVdz
 end
 
 ########## Prism

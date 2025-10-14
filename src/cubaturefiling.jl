@@ -5,7 +5,8 @@ export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cub
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, 
        						orbit_info, brief_orbit_info, inverse_cartesian_param, inverse_cartesian_weight,
-							NUM_SYM_SQR, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI, DEFAULT_EXP_TRANS_PARAM
+							NUM_SYM_SQR, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI, DEFAULT_EXP_TRANS_PARAM,
+							cartesian_param, cartesian_weight
 
 using SummationByParts: TriSymCub, TetSymCub
 
@@ -31,8 +32,8 @@ function compact_file(cub::Square{T}, degree::Int, folder_path::String) where {T
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -58,8 +59,8 @@ function compact_file(cub::Cube{T}, degree::Int, folder_path::String) where {T}
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -89,8 +90,8 @@ function compact_file(cub::Pyramid{T}, degree::Int, folder_path::String) where {
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -103,7 +104,7 @@ function compact_file(cub::Pyramid{T}, degree::Int, folder_path::String) where {
 			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
 			# unscaling cartesian parameters
 			params[last_param_idx] = 2params[last_param_idx] - 1
-			2 <= sym ? params[first_param_idx:last_param_idx-1] .*= (1 - params[last_param_idx]) / 2 : nothing
+			2 <= sym ? params[last_param_idx-1] *= (1 - params[last_param_idx]) / 2 : nothing
 			if sym == 4
 				params[first_param_idx] *= params[first_param_idx+1]
 			end
@@ -120,8 +121,8 @@ function compact_file(cub::Prism{T}, degree::Int, folder_path::String) where {T}
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -711,45 +712,46 @@ function get_cubature_pri(type::Type{T}, degree::Int, folder_path::String, exp::
 	# updating cubature 
 	open(file_path, "r") do file 
 		for (i, line) in enumerate(eachline(file))
+			orbit = i - 1
 			# S1-2
 			for sym = 1:2
-				if 1 <= i-1 <= sum(cub.num_sym_orbits[1:sym])
+				if sum(cub.num_sym_orbits[1:sym-1]) < orbit <= sum(cub.num_sym_orbits[1:sym])
 					# orbit parameters followed by weight 
 					orbit_params_weight = get_decimals(type, line)
 					# updating orbit parameters 
-					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
+					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, orbit - sum(cub.num_sym_orbits[1:sym-1]))
 					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, orbit_params_weight[1:end-1], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
-					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
+					cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
 			end
 			# S3-4
 			for sym = 3:4
-				if 1 <= i-1 <= sum(cub.num_sym_orbits[1:sym])
+				if sum(cub.num_sym_orbits[1:sym-1]) < orbit <= sum(cub.num_sym_orbits[1:sym])
 					# orbit parameters followed by weight 
 					orbit_params_weight = get_decimals(type, line)
+					orbit_params_weight[1] *= 2
 					# updating orbit parameters 
-					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
+					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, orbit - sum(cub.num_sym_orbits[1:sym-1]))
 					cub.params[first_param_idx:last_param_idx] .= orbit_params_weight[1:end-1]
-					cub.params[first_param_idx] *= 2
 					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, orbit_params_weight[1:end-1], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
-					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
+					cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
 			end
 			# S5-6
-			for sym = 3:4
-				if 1 <= i-1 <= sum(cub.num_sym_orbits[1:sym])
+			for sym = 5:6
+				if sum(cub.num_sym_orbits[1:sym-1]) < orbit <= sum(cub.num_sym_orbits[1:sym])
 					# orbit parameters followed by weight 
 					orbit_params_weight = get_decimals(type, line)
+					orbit_params_weight[1] *= 3
+					orbit_params_weight[2] *= 2
 					# updating orbit parameters 
-					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
+					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, orbit - sum(cub.num_sym_orbits[1:sym-1]))
 					cub.params[first_param_idx:last_param_idx] .= orbit_params_weight[1:end-1]
-					cub.params[first_param_idx] *= 3
-					cub.params[first_param_idx+1] *= 2
 					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, orbit_params_weight[1:end-1], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
-					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
+					cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
 			end
 		end
