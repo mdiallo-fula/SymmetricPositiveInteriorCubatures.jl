@@ -1,0 +1,7 @@
+type,tol,max_iter,min_conv_freq_check,exp,exp_trans_param,initial_guess,sym_bundles,sym_bundle_priorities,prioritize_small_weights,sym_orbits_prioritization,sym_orbits_priority_strength,skippable_syms,degrees,nodes,total_nodes,total_iter
+Float64,2.220446049250313e-14,5000,50,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[10.0;1.0];[1.0],false,prioritize_sym_orbits_v11!,10.0,[2],10;11;12;13;14,77;93;122;146;183,621,198346
+Float64,2.220446049250313e-14,5000,25,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[10.0;1.0];[1.0],false,prioritize_sym_orbits_v11!,10.0,[2],10;11;12;13;14,77;96;122;146;183,624,169621
+Float64,2.220446049250313e-14,5000,25,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[10.0;1.0];[1.0],false,prioritize_sym_orbits_v110!,9.0,[2],10;11;12;13;14,80;92;130;148;185,635,129358
+Float64,2.220446049250313e-14,5000,25,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[10.0;1.0];[1.0],false,prioritize_sym_orbits_v31!,9.0,[2],10;11;12;13;14,77;108;128;153;181,647,150554
+Float64,2.220446049250313e-14,5000,25,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[10.0;1.0];[1.0],false,prioritize_sym_orbits_v111!,9.0,[2],10;11;12;13;14,77;95;122;146;183,623,164097
+Float64,2.220446049250313e-14,5000,25,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[10.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,0.0,[2],10;11;12;13;14,80;96;131;145;181,633,193492

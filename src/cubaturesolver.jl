@@ -334,18 +334,43 @@ returns the values of the gradient of ψ_pyramid at `nodes`
 * `dψdx`, `dψdy`, `dψdz`: values of the gradient of ψ_pyramid at `nodes` 
 
 """
+# function ∇ψ_pyramid(nodes::Array{T}, i::Int, j::Int, k::Int) where {T<:Number}
+#     @assert (0 <= i && 0 <= j && 0 <= k) "i, j, and k must be non-negative"
+#     @assert (size(nodes, 1) == 3) "number of rows of nodes array must be 3, one for each coordinate"
+
+#     a = (2*nodes[1,:]) ./ (1 .- nodes[3,:])
+#     b = (2*nodes[2,:]) ./ (1 .- nodes[3,:])
+#     c = nodes[3,:]
+
+#     # computing the partial derivatives
+#     dψdx = 2 .* diff_legendre_poly(a,i) .* legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
+#     dψdy = 2 .* legendre_poly(a,i) .* diff_legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
+#     dψdz = 2 .* legendre_poly(a,i) .* legendre_poly(b,j) .* ((diffjacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))) - (jacobipoly(c,T(2*(i+j+1)),0.0,k) .* (i+j) .* ((1 .- c) .^ (i+j-1))))
+    
+#     return dψdx, dψdy, dψdz
+# end
+
 function ∇ψ_pyramid(nodes::Array{T}, i::Int, j::Int, k::Int) where {T<:Number}
     @assert (0 <= i && 0 <= j && 0 <= k) "i, j, and k must be non-negative"
     @assert (size(nodes, 1) == 3) "number of rows of nodes array must be 3, one for each coordinate"
 
-    a = (2*nodes[1,:]) ./ (1 .- nodes[3,:])
-    b = (2*nodes[2,:]) ./ (1 .- nodes[3,:])
-    c = nodes[3,:]
+    x = nodes[1,:]
+    y = nodes[2,:]
+    z = nodes[3,:]
+
+    a = (2*x) ./ (1 .- z)
+    b = (2*y) ./ (1 .- z)
+    c = z
 
     # computing the partial derivatives
-    dψdx = 2 .* diff_legendre_poly(a,i) .* legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
-    dψdy = 2 .* legendre_poly(a,i) .* diff_legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
-    dψdz = 2 .* legendre_poly(a,i) .* legendre_poly(b,j) .* ((diffjacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))) - (jacobipoly(c,T(2*(i+j+1)),0.0,k) .* (i+j) .* ((1 .- c) .^ (i+j-1))))
+    dψdx = 4 .* diff_legendre_poly(a,i) .* legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j-1))
+    dψdy = 4 .* legendre_poly(a,i) .* diff_legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j-1))
+    dψdz = 2 * (
+        2 * ((x .* diff_legendre_poly(a,i) .* legendre_poly(b,j)) + (y .* legendre_poly(a,i) .* diff_legendre_poly(b,j))) .* 
+        jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j-2)) +
+        legendre_poly(a,i) .* legendre_poly(b,j) .* 
+        ((diffjacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))) - (jacobipoly(c,T(2*(i+j+1)),0.0,k) .* (i+j) .* ((1 .- c) .^ (i+j-1))))
+        )
     
     return dψdx, dψdy, dψdz
 end
@@ -364,39 +389,81 @@ returns the vandermonde matrix for a degree `q` cubature on the pyramid with poi
 * `dVdx`, `dVdy`, `dVdz`: partial derivatives of the vandermonde matrix
 
 """
+# function vandermonde_pyramid(q::Int, nodes::Array{T}; compute_grad::Bool=true) where {T<:Number}
+#  	@assert (0 <= q) "the cubature's degree must be non negative"
+
+# 	# determining the number of equations
+# 	num_cols = 0 
+# 	for k=0:q
+# 		num_cols += Int((floor((q - k) / 4) + 1) * (floor((q - k) / 2) - floor((q - k) / 4) + 1))
+# 	end
+
+# 	# initializing Vandermonde and derivatives with the first column
+# 	V = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdx = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdy = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdz = zeros(T, (size(nodes, 2), num_cols))
+
+# 	# updating Vandermonde and derivative
+# 	num_prev_cols = 0 # number of columns already updated
+# 	for k=0:q
+# 		k > 0 ? num_prev_cols += Int((floor((q - k + 1) / 4) + 1) * (floor((q - k + 1) / 2) - floor((q - k + 1) / 4) + 1)) : nothing
+# 		@threads for xy_col = 1:Int((floor((q-k) / 4) + 1) * (floor((q-k) / 2) - floor((q-k) / 4) + 1))
+#             col = num_prev_cols + xy_col
+#             x_degree, y_degree = index2polynomial_sqr(q-k, xy_col)
+#             V[:, col] = ψ_pyramid(nodes, x_degree, y_degree, k)
+#             if compute_grad
+#                 dψdx, dψdy, dψdz = ∇ψ_pyramid(nodes, x_degree, y_degree, k)
+#                 dVdx[:, col] = dψdx
+#                 dVdy[:, col] = dψdy
+#                 dVdz[:, col] = dψdz
+#             end
+# 		end
+# 	end
+
+# 	return V, dVdx, dVdy, dVdz
+# end
+
 function vandermonde_pyramid(q::Int, nodes::Array{T}; compute_grad::Bool=true) where {T<:Number}
- 	@assert (0 <= q) "the cubature's degree must be non negative"
+    @assert (0 <= q) "the cubature's degree must be non negative"
 
-	# determining the number of equations
-	num_cols = 0 
-	for k=0:q
-		num_cols += Int((floor((q - k) / 4) + 1) * (floor((q - k) / 2) - floor((q - k) / 4) + 1))
-	end
+    # determining the number of equations
+    num_cols = 0
+    for k=0:q
+        num_cols += Int((floor((q - k) / 4) + 1) * (floor((q - k) / 2) - floor((q - k) / 4) + 1))
+    end
 
-	# initializing Vandermonde and derivatives with the first column
-	V = zeros(T, (size(nodes, 2), num_cols))
-	dVdx = zeros(T, (size(nodes, 2), num_cols))
-	dVdy = zeros(T, (size(nodes, 2), num_cols))
-	dVdz = zeros(T, (size(nodes, 2), num_cols))
+    # initializing Vandermonde and derivatives with the first column
+    V = zeros(T, (size(nodes, 2), num_cols))
+    dVdx = zeros(T, (size(nodes, 2), num_cols))
+    dVdy = zeros(T, (size(nodes, 2), num_cols))
+    dVdz = zeros(T, (size(nodes, 2), num_cols))
 
-	# updating Vandermonde and derivative
-	num_prev_cols = 0 # number of columns already updated
-	for k=0:q
-		k > 0 ? num_prev_cols += Int((floor((q - k + 1) / 4) + 1) * (floor((q - k + 1) / 2) - floor((q - k + 1) / 4) + 1)) : nothing
-		@threads for xy_col = 1:Int((floor((q-k) / 4) + 1) * (floor((q-k) / 2) - floor((q-k) / 4) + 1))
-            col = num_prev_cols + xy_col
-            x_degree, y_degree = index2polynomial_sqr(q-k, xy_col)
-            V[:, col] = ψ_pyramid(nodes, x_degree, y_degree, k)
-            if compute_grad
-                dψdx, dψdy, dψdz = ∇ψ_pyramid(nodes, x_degree, y_degree, k)
-                dVdx[:, col] = dψdx
-                dVdy[:, col] = dψdy
-                dVdz[:, col] = dψdz
+    # building an array of polynomial degrees
+    polynomials = Vector{Tuple{Int, Int, Int}}(undef, num_cols)
+    poly_idx = 1
+    for i = 0:2:q
+        for j = i:2:q-i
+            for k = 0:q-i-j
+                polynomials[poly_idx] = (i, j, k)
+                poly_idx += 1
             end
-		end
-	end
+        end
+    end
 
-	return V, dVdx, dVdy, dVdz
+    # updating Vandermonde and derivative
+    @threads for col in eachindex(polynomials)
+        i, j, k = polynomials[col]
+        V[:, col] = ψ_pyramid(nodes, i, j, k)
+        if compute_grad
+            dψdx, dψdy, dψdz = ∇ψ_pyramid(nodes, i, j, k)
+            dVdx[:, col] = dψdx
+            dVdy[:, col] = dψdy
+            dVdz[:, col] = dψdz
+        end
+    end
+
+    return V, dVdx, dVdy, dVdz
 end
 
 ########## Prism
@@ -705,21 +772,25 @@ function step_scaler!(cub::SymmetricCubature{T}, mask::Array{Int, 1}, v::Array{T
     for i in mask
         # parameters 
         if i <= cub.num_params
-             # undershoot
-			if v[i] + (scaler*dv[i]) <= min
+            # v[i] == max ? (@show i, v[i]) : nothing
+            # undershoot
+			if v[i] + (scaler*dv[i]) < min
 				alpha = ((min + ϵ) - v[i]) / dv[i]
 				alpha <= 0.0 ? dv[i] = 0.0 : scaler = alpha
+                1 < alpha ? (@show v[i], dv[i], "p-under") : nothing
 			end
 			# overshoot
-            if max <= v[i] + (scaler*dv[i])
+            if max < v[i] + (scaler*dv[i])
                 alpha = ((max - ϵ) - v[i]) / dv[i]
                 alpha <= 0.0 ? dv[i] = 0.0 : scaler = alpha
+                1 < alpha ? (@show v[i], dv[i], "p-over") : nothing
             end
         # weights 
         else
             if v[i] + (scaler*dv[i]) < w_min
                 alpha = ((w_min + ϵ) - v[i]) / dv[i]
                 alpha <= 0.0 ? dv[i] = 0.0 : scaler = alpha
+                1 < alpha ? (@show v[i], dv[i], "w-under") : nothing
             end
         end
     end
@@ -746,8 +817,8 @@ that is below desired tolerance, and returns the final error and number of itera
 * `verbose`: indicates whether to show detailed info on the progression of the algorithm
 
 **Output**
-* `res`: error of the final cubature over objective basis 
 * `iter`: number of iterations after which the algorithm stopped
+* `res`: error of the final cubature over objective basis 
 
 """
 function levenberg_marquardt!(
@@ -755,7 +826,7 @@ function levenberg_marquardt!(
     q::Int; 
     mask::Array{Int, 1} = [i for i=1:cub.num_params+cub.num_orbits],
     tol::T = 100 * machine_precision(T),
-    nu::T = 1e3,
+    nu::T = T(1e3),
     max_iter::Int = 1000,
     conv_check_freq::Int = 100,
     hist::Bool = true,
@@ -766,7 +837,7 @@ function levenberg_marquardt!(
     @assert (0 < nu) "initial trust parameter must be positive"
     @assert (0 <= max_iter) "maximum number of iterations must be non negative"
     @assert (0 < conv_check_freq) "frequence of convergence rate check must be positive"
-	@assert (test_domain(cub; params=true)) "initial cubature must have interior nodes and non-negative weights"
+	# @assert (test_domain(cub; params=true)) "initial cubature must have interior nodes and non-negative weights"
 
     # number of iterations completed 
     iter = 0
@@ -778,7 +849,7 @@ function levenberg_marquardt!(
     # documenting the iteration
     if verbose
         println("LMA: solve cubature")
-        println("\titer $iter: residual norm = $res")
+        println("\titer $iter: residual norm = $(Float64(res))")
     end
 
     # initial cubature is good enough ?
@@ -801,9 +872,10 @@ function levenberg_marquardt!(
         g = -J' * F
         try
 			# dv[mask] = H[mask, mask] \ g[mask]
-			dv[mask] = pinv(H[mask, mask], tol) * g[mask]
+			dv[mask] = pinv(H[mask, mask], machine_precision(T)) * g[mask]
 		catch e 
-			hist ? println("lma failed after $iter iterations due to matrix inversion error $e: res=$res") : nothing
+            # hist ? println("lma failed after $iter iterations due to matrix inversion error $e: res=$(Float64(res))") : nothing
+            hist ? println("lma failed after $iter iterations due to matrix inversion error: res=$(Float64(res))") : nothing
 			return iter, res
 		end
 
@@ -819,8 +891,8 @@ function levenberg_marquardt!(
 
         # documenting the iteration
         if verbose
-            cub.exp ? println("\titer $iter: residual norm = $res_new") : 
-                      println("\titer $iter: residual norm = $res_new, step scaler = $scaler")
+            cub.exp ? println("\titer $iter: residual norm = $(Float64(res_new))") : 
+                      println("\titer $iter: residual norm = $(Float64(res_new)), step scaler = $(Float64(scaler))")
         end
 
         if res_new < res 
@@ -844,14 +916,14 @@ function levenberg_marquardt!(
         # checking the convergence rate 
         if iter % conv_check_freq == 0
             if init_res / res < 10^(iter ÷ conv_check_freq)
-                hist ? println("lma stopped at iteration $iter due to slow convergence rate: res = $res") : nothing
+                hist ? println("lma stopped at iteration $iter due to slow convergence rate: res = $(Float64(res))") : nothing
                 return iter, res
             end
         end
 
     end
 
-    hist ? println("lma failed to converge after $iter iterations: res = $res") : nothing
+    hist ? println("lma failed to converge after $iter iterations: res = $(Float64(res))") : nothing
     return iter, res
 end
 

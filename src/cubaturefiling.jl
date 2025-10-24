@@ -1,13 +1,18 @@
 module CubatureFiling
 
 export compact_file, expanded_file, get_cubature_sqr, get_cubature_cube, get_cubature_pyr, get_cubature_pri,
-	   global_benchmark_file, local_benchmark_file
+	   global_benchmark_file, local_benchmark_file, get_cubature_tri, get_cubature_tet
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, 
        						orbit_info, brief_orbit_info, inverse_cartesian_param, inverse_cartesian_weight,
-							NUM_SYM_SQR, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI
+							NUM_SYM_SQR, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI, DEFAULT_EXP_TRANS_PARAM,
+							cartesian_param, cartesian_weight
+
+using SummationByParts: TriSymCub, TetSymCub
 
 ######### Wrting Cubature Files
+
+##### Writing Cubatures
 
 """
 ### CubatureFiling.compact_file_sqr
@@ -27,8 +32,8 @@ function compact_file(cub::Square{T}, degree::Int, folder_path::String) where {T
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -54,8 +59,8 @@ function compact_file(cub::Cube{T}, degree::Int, folder_path::String) where {T}
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -85,8 +90,8 @@ function compact_file(cub::Pyramid{T}, degree::Int, folder_path::String) where {
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -99,7 +104,7 @@ function compact_file(cub::Pyramid{T}, degree::Int, folder_path::String) where {
 			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
 			# unscaling cartesian parameters
 			params[last_param_idx] = 2params[last_param_idx] - 1
-			2 <= sym ? params[first_param_idx:last_param_idx-1] .*= (1 - params[last_param_idx]) / 2 : nothing
+			2 <= sym ? params[last_param_idx-1] *= (1 - params[last_param_idx]) / 2 : nothing
 			if sym == 4
 				params[first_param_idx] *= params[first_param_idx+1]
 			end
@@ -116,8 +121,8 @@ function compact_file(cub::Prism{T}, degree::Int, folder_path::String) where {T}
 	file_name = "(degree,nodes)=($degree,$(cub.num_nodes)).txt"
 
 	# scaled (to [0,1]) cartesian parameters and orbit_weights 
-	params = inverse_cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
-	orbit_weights = inverse_cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
+	params = cartesian_param.(cub.exp, cub.params; exp_trans_param = cub.exp_trans_param)
+	orbit_weights = cartesian_weight.(cub.exp, cub.orbit_weights; exp_trans_param = cub.exp_trans_param)
 
 	# writing the file 
 	open(joinpath(folder_path, file_name), "w") do file
@@ -175,6 +180,8 @@ function expanded_file(cub::SymmetricCubature{T}, degree::Int, folder_path::Stri
 	end
 end
 
+##### Writing Performance
+
 """
 ### global_benchmark_file
 logs parameters and key performance indicators of a node elimination process over multiple degrees 
@@ -206,7 +213,7 @@ logs parameters and key performance indicators of a node elimination process ove
 function global_benchmark_file(
 	tol::T, 
 	max_iter::Int, 
-	conv_check_freq::Int, 
+	conv_check_freq::Union{String, Int}, 
 	exp::Bool, 
 	exp_trans_param::T,
 
@@ -272,7 +279,7 @@ it also includes the symmetry distribution of the orbits
 function local_benchmark_file(
 	tol::T, 
 	max_iter::Int, 
-	conv_check_freq::Int,
+	conv_check_freq::Union{String, Int},
 
 	initialization::String,
 
@@ -307,6 +314,8 @@ end
 
 
 ######### Reading Cubature Files
+
+##### Our Cubatures
 
 """
 ### CubatureFiling.get_cubature_filename
@@ -605,6 +614,8 @@ returns a degree `degree` cubature on the pyramid from `folder_path`
 function get_cubature_pyr(type::Type{T}, degree::Int, folder_path::String, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
 	@assert (0 <= degree) "cubature degree must be non negative"
 
+	folder_path = joinpath(@__DIR__, folder_path)
+
 	# get file path 
 	file_path = joinpath(folder_path, get_cubature_filename(degree, folder_path))
 
@@ -639,7 +650,7 @@ function get_cubature_pyr(type::Type{T}, degree::Int, folder_path::String, exp::
 					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
 					cub.params[first_param_idx] = orbit_params_weight[1] / ((1 - orbit_params_weight[2]) / 2)
 					cub.params[last_param_idx] = (1 + orbit_params_weight[2]) / 2
-					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param(exp, orbit_params_weight[1:2], exp_trans_param = exp_trans_param)
+					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cub.params[first_param_idx:last_param_idx], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
 					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
@@ -703,50 +714,256 @@ function get_cubature_pri(type::Type{T}, degree::Int, folder_path::String, exp::
 	# updating cubature 
 	open(file_path, "r") do file 
 		for (i, line) in enumerate(eachline(file))
+			orbit = i - 1
 			# S1-2
 			for sym = 1:2
-				if 1 <= i-1 <= sum(cub.num_sym_orbits[1:sym])
+				if sum(cub.num_sym_orbits[1:sym-1]) < orbit <= sum(cub.num_sym_orbits[1:sym])
 					# orbit parameters followed by weight 
 					orbit_params_weight = get_decimals(type, line)
 					# updating orbit parameters 
-					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
+					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, orbit - sum(cub.num_sym_orbits[1:sym-1]))
 					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, orbit_params_weight[1:end-1], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
-					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
+					cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
 			end
 			# S3-4
 			for sym = 3:4
-				if 1 <= i-1 <= sum(cub.num_sym_orbits[1:sym])
+				if sum(cub.num_sym_orbits[1:sym-1]) < orbit <= sum(cub.num_sym_orbits[1:sym])
 					# orbit parameters followed by weight 
 					orbit_params_weight = get_decimals(type, line)
+					orbit_params_weight[1] *= 2
 					# updating orbit parameters 
-					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
+					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, orbit - sum(cub.num_sym_orbits[1:sym-1]))
 					cub.params[first_param_idx:last_param_idx] .= orbit_params_weight[1:end-1]
-					cub.params[first_param_idx] *= 2
 					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, orbit_params_weight[1:end-1], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
-					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
+					cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
 			end
 			# S5-6
-			for sym = 3:4
-				if 1 <= i-1 <= sum(cub.num_sym_orbits[1:sym])
+			for sym = 5:6
+				if sum(cub.num_sym_orbits[1:sym-1]) < orbit <= sum(cub.num_sym_orbits[1:sym])
 					# orbit parameters followed by weight 
 					orbit_params_weight = get_decimals(type, line)
+					orbit_params_weight[1] *= 3
+					orbit_params_weight[2] *= 2
 					# updating orbit parameters 
-					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i - sum(cub.num_sym_orbits[1:sym-1]) - 1)
+					first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, orbit - sum(cub.num_sym_orbits[1:sym-1]))
 					cub.params[first_param_idx:last_param_idx] .= orbit_params_weight[1:end-1]
-					cub.params[first_param_idx] *= 3
-					cub.params[first_param_idx+1] *= 2
 					cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, orbit_params_weight[1:end-1], exp_trans_param = exp_trans_param)
 					# updating orbit weight 
-					cub.orbit_weights[i-1] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
+					cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, orbit_params_weight[end], exp_trans_param = exp_trans_param)
 				end
 			end
 		end
 	end
 	
+	return cub
+end
+
+##### Dr Worku's Cubatures
+
+"""
+### CubatureFiling.get_cubature_tri
+returns a degree `degree` cubature on the triangle from Dr Worku's results; if the centroid is not included, 
+it is inserted
+
+**Input**
+* `type`: type of cubature parameters and weights
+* `degree`: cubature degree 
+* `folder_path`: folder where to get the cubature
+
+**Output**
+* `cub`: positive interior symmetric cubature on the triangle of degree `degree`
+
+"""
+function get_cubature_tri(type::Type{T}, degree::Int, folder_path::String) where {T<:Number}
+	@assert (0 < degree) "cubature degree must be positive"
+	
+	# getting the filepath
+	filename_pattern = r"^tri_q" * "$degree" * r"_n[0-9]+_cmp\.dat$"
+	filename = ""
+	for file in readdir(folder_path)
+		if occursin(filename_pattern, file)
+			filename = file 
+			break
+		end
+	end
+	@assert (filename != "") "triangle cubature of degree $degree not found"
+	file_path = joinpath(folder_path, filename)
+	#@show file_path
+
+	# getting symmetry group info
+	centroid = false
+	numS21 = numS111 = 0
+	open(file_path, "r") do file
+		for (i, line) in enumerate(eachline(file))
+			if i == 2
+				char_blocks = split(line, r"\s+")
+				centroid = parse(Bool, char_blocks[1])
+				numS21 = parse(Int, char_blocks[2])
+				numS111 = parse(Int, char_blocks[3])
+			end 
+			2 < i ? break : nothing
+		end
+	end
+
+	# initializing cubature
+	cub = TriSymCub{type}(;vertices=false, centroid=true, numS21=numS21, numS111=numS111)
+
+	# getting the lines where the parameters & weights of each symmetry group start
+	centroid ? line_one_S1 = 5 : line_one_S1 = 3
+	0 < numS21 ? line_one_S21 = line_one_S1+Int(centroid)+2 : line_one_S21 = line_one_S1+Int(centroid)
+	0 < numS111 ? line_one_S111 = line_one_S21+numS21+2 : line_one_S111 = line_one_S21+numS21
+
+	# updating cubature
+	open(file_path, "r") do file
+		for (i, line) in enumerate(eachline(file))
+			# S1 
+			if line_one_S1 <= i < line_one_S1 + Int(centroid)
+				# orbit parameters followed by weight 
+				orbit_params_weight = get_decimals(type, line)
+				# updating orbit weight 
+				cub.weights[end] = 2 * orbit_params_weight[end]
+				# @show orbit_params_weight
+			end
+			# S21
+			if line_one_S21 <= i < line_one_S21 + numS21
+				# orbit parameters followed by weight 
+				orbit_params_weight = get_decimals(type, line)
+				# @show orbit_params_weight
+				# updating orbit weight 
+				cub.weights[i-line_one_S21+1] = 2 * orbit_params_weight[end]
+				# updating orbit parameter
+				cub.params[i-line_one_S21+1] = 2 * orbit_params_weight[1]
+			end
+			# S11 
+			if line_one_S111 <= i < line_one_S111 + numS111
+				# orbit parameters followed by weight 
+				orbit_params_weight = get_decimals(type, line)
+				# @show orbit_params_weight
+				# updating orbit weight 
+				cub.weights[numS21+(i-line_one_S111)+1] = 2 * orbit_params_weight[end]
+				# updating orbit parameter 
+				α, β = orbit_params_weight[1:2]
+				cub.params[numS21+2*(i-line_one_S111)+1:numS21+2*(i-line_one_S111+1)] = 2 * sort([α, β, 1.0-(α+β)])[1:2]
+			end
+		end
+	end
+	# !centroid ? cub.weights[end] = 10eps(typeof(real(zero(type)))) : nothing
+
+	return cub
+end
+
+"""
+### CubatureFiling.get_cubature_tet
+returns a degree `degree` cubature on the tetrahedra from Dr Worku's results
+
+**Input**
+* `type`: type of cubature parameters and weights
+* `degree`: cubature degree 
+* `folder_path`: folder where to get the cubature
+
+**Output**
+* `cub`: positive interior symmetric cubature on the triangle of degree `degree`
+
+"""
+function get_cubature_tet(type::Type{T}, degree::Int, folder_path::String) where {T<:Number}
+	@assert (0 < degree) "cubature degree must be positive"
+	
+	# getting the filepath
+	filename_pattern = r"^tet_q" * "$degree" * r"_n[0-9]+_cmp\.dat$"
+	filename = ""
+	for file in readdir(folder_path)
+		if occursin(filename_pattern, file)
+			filename = file 
+			break
+		end
+	end
+	@assert (filename != "") "tetrahere cubature of degree $degree not found"
+	file_path = joinpath(folder_path, filename)
+
+	# getting symmetry group info
+	centroid = false
+	numS31 = numS22 = numS211 = numS1111 = 0
+	open(file_path, "r") do file
+		for (i, line) in enumerate(eachline(file))
+			if i == 2
+				char_blocks = split(line, r"\s+")
+				centroid = parse(Bool, char_blocks[1])
+				numS31 = parse(Int, char_blocks[3])
+				numS22 = parse(Int, char_blocks[5])
+				numS211 = parse(Int, char_blocks[7])
+				numS1111 = parse(Int, char_blocks[9])
+			end 
+			2 < i ? break : nothing
+		end
+	end
+
+	# initializing cubature
+	cub = TetSymCub{type}(;vertices=false, centroid=centroid, numS31 = numS31, numS22 = numS22, numS211 = numS211,
+											numS1111 = numS1111)
+
+	# getting the lines where the parameters & weights of each symmetry group start
+	centroid ? line_one_S1 = 5 : line_one_S1 = 3
+	0 < numS31 ? line_one_S31 = line_one_S1+Int(centroid)+2 : line_one_S31 = line_one_S1+Int(centroid)
+	0 < numS22 ? line_one_S22 = line_one_S31+numS31+2 : line_one_S22 = line_one_S31+numS31
+	0 < numS211 ? line_one_S211 = line_one_S22+numS22+2 : line_one_S211 = line_one_S22+numS22
+	0 < numS1111 ? line_one_S1111 = line_one_S211+numS211+2 : line_one_S1111 = line_one_S211+numS211
+
+	# updating cubature
+	open(file_path, "r") do file
+		for (i, line) in enumerate(eachline(file))
+			# S1 
+			if line_one_S1 <= i < line_one_S1 + Int(centroid)
+				# orbit parameters followed by weight 
+				orbit_params_weight = get_decimals(type, line)
+				# updating orbit weight 
+				cub.weights[end] = orbit_params_weight[end]
+			end
+			# S31
+			if line_one_S31 <= i < line_one_S31 + numS31
+				# orbit parameters followed by weight
+				orbit_params_weight = get_decimals(type, line)
+				# updating orbit weight
+				cub.weights[i-line_one_S31+1] = orbit_params_weight[end]
+				# updating orbit parameter
+				cub.params[i-line_one_S31+1] = 3*orbit_params_weight[1]
+			end
+			# S22
+			if line_one_S22 <= i < line_one_S22 + numS22
+				# orbit parameters followed by weight
+				orbit_params_weight = get_decimals(type, line)
+				# updating orbit weight
+				cub.weights[i-line_one_S22+numS31+1] = orbit_params_weight[end]
+				# updating orbit parameter
+				cub.params[i-line_one_S22+numS31+1] = 2*orbit_params_weight[1]
+			end
+			# S211 
+			if line_one_S211 <= i < line_one_S211 + numS211
+				# orbit parameters followed by weight 
+				orbit_params_weight = get_decimals(type, line)
+				# updating orbit weight 
+				cub.weights[i-line_one_S211+numS31+numS22+1] = orbit_params_weight[end]
+				# updating orbit parameter 
+				cub.params[2*(i-line_one_S211)+numS31+numS22+1:2*(i-line_one_S211)+numS31+numS22+2] .= 2*orbit_params_weight[1:2]
+			end
+			# S1111 
+			if line_one_S1111 <= i < line_one_S1111 + numS1111
+				# orbit parameters followed by weight 
+				orbit_params_weight = get_decimals(type, line)
+				# updating orbit weight 
+				cub.weights[i-line_one_S1111+numS31+numS22+numS211+1] = orbit_params_weight[end]
+				# updating orbit parameter 
+				cub.params[3*(i-line_one_S1111)+numS31+numS22+2numS211+1:3*(i-line_one_S1111)+numS31+numS22+2numS211+3] .= 2*orbit_params_weight[1:3]
+			end
+		end
+	end
+
+	# normalizing the weights
+	cub.weights *= 4/3
+
 	return cub
 end
 
