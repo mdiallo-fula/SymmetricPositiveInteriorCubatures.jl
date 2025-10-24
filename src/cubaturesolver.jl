@@ -334,18 +334,43 @@ returns the values of the gradient of ψ_pyramid at `nodes`
 * `dψdx`, `dψdy`, `dψdz`: values of the gradient of ψ_pyramid at `nodes` 
 
 """
+# function ∇ψ_pyramid(nodes::Array{T}, i::Int, j::Int, k::Int) where {T<:Number}
+#     @assert (0 <= i && 0 <= j && 0 <= k) "i, j, and k must be non-negative"
+#     @assert (size(nodes, 1) == 3) "number of rows of nodes array must be 3, one for each coordinate"
+
+#     a = (2*nodes[1,:]) ./ (1 .- nodes[3,:])
+#     b = (2*nodes[2,:]) ./ (1 .- nodes[3,:])
+#     c = nodes[3,:]
+
+#     # computing the partial derivatives
+#     dψdx = 2 .* diff_legendre_poly(a,i) .* legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
+#     dψdy = 2 .* legendre_poly(a,i) .* diff_legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
+#     dψdz = 2 .* legendre_poly(a,i) .* legendre_poly(b,j) .* ((diffjacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))) - (jacobipoly(c,T(2*(i+j+1)),0.0,k) .* (i+j) .* ((1 .- c) .^ (i+j-1))))
+    
+#     return dψdx, dψdy, dψdz
+# end
+
 function ∇ψ_pyramid(nodes::Array{T}, i::Int, j::Int, k::Int) where {T<:Number}
     @assert (0 <= i && 0 <= j && 0 <= k) "i, j, and k must be non-negative"
     @assert (size(nodes, 1) == 3) "number of rows of nodes array must be 3, one for each coordinate"
 
-    a = (2*nodes[1,:]) ./ (1 .- nodes[3,:])
-    b = (2*nodes[2,:]) ./ (1 .- nodes[3,:])
-    c = nodes[3,:]
+    x = nodes[1,:]
+    y = nodes[2,:]
+    z = nodes[3,:]
+
+    a = (2*x) ./ (1 .- z)
+    b = (2*y) ./ (1 .- z)
+    c = z
 
     # computing the partial derivatives
-    dψdx = 2 .* diff_legendre_poly(a,i) .* legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
-    dψdy = 2 .* legendre_poly(a,i) .* diff_legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))
-    dψdz = 2 .* legendre_poly(a,i) .* legendre_poly(b,j) .* ((diffjacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))) - (jacobipoly(c,T(2*(i+j+1)),0.0,k) .* (i+j) .* ((1 .- c) .^ (i+j-1))))
+    dψdx = 4 .* diff_legendre_poly(a,i) .* legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j-1))
+    dψdy = 4 .* legendre_poly(a,i) .* diff_legendre_poly(b,j) .* jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j-1))
+    dψdz = 2 * (
+        2 * ((x .* diff_legendre_poly(a,i) .* legendre_poly(b,j)) + (y .* legendre_poly(a,i) .* diff_legendre_poly(b,j))) .* 
+        jacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j-2)) +
+        legendre_poly(a,i) .* legendre_poly(b,j) .* 
+        ((diffjacobipoly(c,T(2*(i+j+1)),0.0,k) .* ((1 .- c) .^ (i+j))) - (jacobipoly(c,T(2*(i+j+1)),0.0,k) .* (i+j) .* ((1 .- c) .^ (i+j-1))))
+        )
     
     return dψdx, dψdy, dψdz
 end
@@ -747,21 +772,25 @@ function step_scaler!(cub::SymmetricCubature{T}, mask::Array{Int, 1}, v::Array{T
     for i in mask
         # parameters 
         if i <= cub.num_params
-             # undershoot
-			if v[i] + (scaler*dv[i]) <= min
+            # v[i] == max ? (@show i, v[i]) : nothing
+            # undershoot
+			if v[i] + (scaler*dv[i]) < min
 				alpha = ((min + ϵ) - v[i]) / dv[i]
 				alpha <= 0.0 ? dv[i] = 0.0 : scaler = alpha
+                1 < alpha ? (@show v[i], dv[i], "p-under") : nothing
 			end
 			# overshoot
-            if max <= v[i] + (scaler*dv[i])
+            if max < v[i] + (scaler*dv[i])
                 alpha = ((max - ϵ) - v[i]) / dv[i]
                 alpha <= 0.0 ? dv[i] = 0.0 : scaler = alpha
+                1 < alpha ? (@show v[i], dv[i], "p-over") : nothing
             end
         # weights 
         else
             if v[i] + (scaler*dv[i]) < w_min
                 alpha = ((w_min + ϵ) - v[i]) / dv[i]
                 alpha <= 0.0 ? dv[i] = 0.0 : scaler = alpha
+                1 < alpha ? (@show v[i], dv[i], "w-under") : nothing
             end
         end
     end

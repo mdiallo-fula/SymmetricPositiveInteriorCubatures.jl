@@ -8,17 +8,17 @@ tol = 100 * machine_precision(T)
 exp = false
 exp_trans_param = T(0.01)
 
-max_iter = 1000
-conv_check_freq = 100
+max_iter = 5000
+conv_check_freq = 400
 
 initial_guess = tensor_cubature_sqr
 initialization_record = "$(nameof(initial_guess))"
 
 sym_bundles = [[4], [3, 2], [1]]
-sym_bundle_priorities = [T[1e0], T[5e0, 1e0], T[1e0]]
+sym_bundle_priorities = [T[1e0], T[1e2, 1e0], T[1e0]]
 prioriotize_small_weights = true
-within_sym_prioritization::Function = prioritize_sym_orbits_v12!
-within_sym_prioritization_strength::T = 10.0
+within_sym_prioritization::Function = prioritize_sym_orbits_v11!
+within_sym_prioritization_strength::T = 7.5
 skippable_syms = [[2]]
 
 degrees = Int[]
@@ -32,10 +32,14 @@ file_global_performance = true
 
 verbose = true
 
-@time for degree = 21:2:35
+@time for degree = 37:2:41
+    @show degree
+
     ## initializing cubature 
     cub = initial_guess(T, degree, exp; exp_trans_param = exp_trans_param)
-    num_iter, res = levenberg_marquardt!(cub, degree; tol = tol/10, max_iter = max_iter, conv_check_freq = conv_check_freq, 
+    # @show cub.num_params+cub.num_orbits
+    # cub.orbit_weights *= 1e0
+    num_iter, res = levenberg_marquardt!(cub, degree; tol = tol, max_iter = max_iter, conv_check_freq = conv_check_freq, 
                                         hist = true, verbose = false)
     res < tol ? println("initial guess converged after $num_iter iterations with residual = $(T(res))") :
                 println("initial guess failed to converge after $num_iter iterations")
@@ -59,6 +63,7 @@ verbose = true
                                 prioriotize_small_weights = prioriotize_small_weights, skippable_syms = skippable_syms, 
                                 tol = tol, max_iter = max_iter, conv_check_freq = conv_check_freq, hist = true, verbose = verbose)
 
+        sleep(60)
     end
     # testing domain and accuracy
     !test_domain(cub; verbose = true) || !test_accuracy(cub, degree, 2tol; verbose = true) ? (println(); continue) : nothing
@@ -77,7 +82,7 @@ verbose = true
     if file_local_performance
         local_benchmark_file(tol, max_iter, conv_check_freq, initialization_record, sym_bundles, sym_bundle_priorities, prioriotize_small_weights, 
                             within_sym_prioritization, within_sym_prioritization_strength, skippable_syms, cub, degree, num_iter, 
-                            joinpath("..", "data", "results", "sqr", "local_benchmark_sqr_v2.csv"))
+                            joinpath("..", "data", "results", "sqr", "local_benchmark_sqr_v3.csv"))
     end
 
     ## global performance info update 
@@ -87,7 +92,7 @@ verbose = true
     total_nodes += cub.num_nodes
     total_iter += num_iter
 
-    # sleep(5*60)
+    sleep(3*60)
     println()
 end
 
@@ -96,7 +101,7 @@ if file_global_performance
     global_benchmark_file(tol, max_iter, conv_check_freq, exp, exp_trans_param, initialization_record, sym_bundles, sym_bundle_priorities, 
                         prioriotize_small_weights, within_sym_prioritization, within_sym_prioritization_strength, skippable_syms, 
                         degrees, cubature_nodes, total_nodes, total_iter, 
-                        joinpath("..", "data", "results", "sqr", "global_benchmark_sqr_v2.csv"))
+                        joinpath("..", "data", "results", "sqr", "global_benchmark_sqr_v3.csv"))
 end
 
 # within_sym_prioritization_strength = 100.0

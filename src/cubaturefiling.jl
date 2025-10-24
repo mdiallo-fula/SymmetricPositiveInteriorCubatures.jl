@@ -614,6 +614,8 @@ returns a degree `degree` cubature on the pyramid from `folder_path`
 function get_cubature_pyr(type::Type{T}, degree::Int, folder_path::String, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
 	@assert (0 <= degree) "cubature degree must be non negative"
 
+	folder_path = joinpath(@__DIR__, folder_path)
+
 	# get file path 
 	file_path = joinpath(folder_path, get_cubature_filename(degree, folder_path))
 
