@@ -249,6 +249,53 @@ returns the vandermonde matrix for a degree `q` cubature on the cube with points
 * `dVdx`, `dVdy`, `dVdz`: partial derivatives of the vandermonde matrix
 
 """
+# function vandermonde_cube(q::Int, nodes::Array{T}; compute_grad::Bool=true) where {T<:Number}
+#  	@assert (0 <= q) "the cubature's degree must be non negative"
+
+# 	# determining the number of columns (equations) of the vandermonde matrix
+# 	num_cols::Int = 0 
+#     for i=0:2:Int(floor(q/3))
+#         # number of polynomials with degree in y and z <= q-i 
+#         num_poly_yz = Int((floor((q - i) / 4) + 1) * (floor((q - i) / 2) - floor((q - i) / 4) + 1))
+#         # number of polynomials with degree in y < degree in x 
+#         num_y_less_x = Int((i÷2)*(floor((q - i)/2) - (i÷2) + 2))
+#         # adding polynomials with degree in x = i 
+#         num_cols += num_poly_yz - num_y_less_x
+#     end
+
+# 	# initializing Vandermonde and derivatives with the first column
+# 	V = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdx = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdy = zeros(T, (size(nodes, 2), num_cols))
+# 	dVdz = zeros(T, (size(nodes, 2), num_cols))
+
+# 	# updating Vandermonde and derivative
+# 	num_prev_cols = 0 # number of columns already updated
+# 	for i = 0:2:Int(floor(q/3))
+#         # number of polynomials with degree in y and z <= q-i 
+#         num_poly_yz = Int((floor((q - i) / 4) + 1) * (floor((q - i) / 2) - floor((q - i) / 4) + 1))
+#         # number of polynomials with degree in y < degree in x 
+#         num_y_less_x = Int((i÷2)*(floor((q - i)/2) - (i÷2) + 2))
+
+# 		@threads for col_xy = num_y_less_x+1:num_poly_yz
+#             # getting degrees associated with y and z
+#             y_degree, z_degree = index2polynomial_sqr(q-i, col_xy)
+
+#             V[:, num_prev_cols+col_xy-num_y_less_x] = ψ_cube(nodes, i, y_degree, z_degree)
+#             if compute_grad
+#                 dψdx, dψdy, dψdz = ∇ψ_cube(nodes, i, y_degree, z_degree)
+#                 dVdx[:, num_prev_cols+col_xy-num_y_less_x] = dψdx
+#                 dVdy[:, num_prev_cols+col_xy-num_y_less_x] = dψdy
+#                 dVdz[:, num_prev_cols+col_xy-num_y_less_x] = dψdz
+#             end
+# 		end
+#         # adding the number of updated columns
+#         num_prev_cols += num_poly_yz - num_y_less_x
+# 	end
+
+# 	return V, dVdx, dVdy, dVdz
+# end
+
 function vandermonde_cube(q::Int, nodes::Array{T}; compute_grad::Bool=true) where {T<:Number}
  	@assert (0 <= q) "the cubature's degree must be non negative"
 
@@ -269,28 +316,28 @@ function vandermonde_cube(q::Int, nodes::Array{T}; compute_grad::Bool=true) wher
 	dVdy = zeros(T, (size(nodes, 2), num_cols))
 	dVdz = zeros(T, (size(nodes, 2), num_cols))
 
-	# updating Vandermonde and derivative
-	num_prev_cols = 0 # number of columns already updated
-	for i = 0:2:Int(floor(q/3))
-        # number of polynomials with degree in y and z <= q-i 
-        num_poly_yz = Int((floor((q - i) / 4) + 1) * (floor((q - i) / 2) - floor((q - i) / 4) + 1))
-        # number of polynomials with degree in y < degree in x 
-        num_y_less_x = Int((i÷2)*(floor((q - i)/2) - (i÷2) + 2))
-
-		@threads for col_xy = num_y_less_x+1:num_poly_yz
-            # getting degrees associated with y and z
-            y_degree, z_degree = index2polynomial_sqr(q-i, col_xy)
-
-            V[:, num_prev_cols+col_xy-num_y_less_x] = ψ_cube(nodes, i, y_degree, z_degree)
-            if compute_grad
-                dψdx, dψdy, dψdz = ∇ψ_cube(nodes, i, y_degree, z_degree)
-                dVdx[:, num_prev_cols+col_xy-num_y_less_x] = dψdx
-                dVdy[:, num_prev_cols+col_xy-num_y_less_x] = dψdy
-                dVdz[:, num_prev_cols+col_xy-num_y_less_x] = dψdz
+    # building an array of polynomial degrees
+    polynomials = Vector{Tuple{Int, Int, Int}}(undef, num_cols)
+    poly_idx = 1
+    for i = 0:2:q
+        for j = i:2:q-i
+            for k = j:2:q-i-j
+                polynomials[poly_idx] = (i, j, k)
+                poly_idx += 1
             end
-		end
-        # adding the number of updated columns
-        num_prev_cols += num_poly_yz - num_y_less_x
+        end
+    end
+
+	# updating Vandermonde and derivative
+    @threads for col in eachindex(polynomials)
+        i, j, k = polynomials[col]
+        V[:, col] = ψ_cube(nodes, i, j, k)
+        if compute_grad
+            dψdx, dψdy, dψdz = ∇ψ_cube(nodes, i, j, k)
+            dVdx[:, col] .= dψdx
+            dVdy[:, col] .= dψdy
+            dVdz[:, col] .= dψdz
+        end
 	end
 
 	return V, dVdx, dVdy, dVdz
@@ -494,7 +541,7 @@ function ψ_prism(nodes::Array{T}, i::Int, j::Int, k::Int) where {T<:Number}
 
     a = (2 .* (1 .+ x) ./ (1 .- y)) .- 1.0
 
-    return sqrt(2) .* legendre_poly(a, i) .* jacobipoly(y, 2i + 1.0, 0.0, j) .* legendre_poly(z, k) .* (1 .- y) .^ i
+    return sqrt(2) .* legendre_poly(a, i) .* jacobipoly(y, 2i + 1.0, 0.0, j) .* legendre_poly(z, k) .* ((1 .- y) .^ i)
 end
 
 """
@@ -622,17 +669,59 @@ function vandermonde_prism(q::Int, nodes::Array{T}; compute_grad::Bool = true) w
     @threads for col = 1:num_cols
         # getting polynomial corresponding to column col
         i, j, k = index2polynomial_pri(q, col)
-        V[:, col] = ψ_prism(nodes, i, j, k)
+        V[:, col] .= ψ_prism(nodes, i, j, k)
         if compute_grad
             dψdx, dψdy, dψdz = ∇ψ_prism(nodes, i, j, k)
-            dVdx[:, col] = dψdx
-            dVdy[:, col] = dψdy
-            dVdz[:, col] = dψdz
+            dVdx[:, col] .= dψdx
+            dVdy[:, col] .= dψdy
+            dVdz[:, col] .= dψdz
         end
     end
 
     return V, dVdx, dVdy, dVdz
 end
+
+# function vandermonde_prism(q::Int, nodes::Array{T}; compute_grad::Bool = true) where {T<:Number}
+#     @assert (0 <= q) "invalid degree: argument q must be non-negative"
+    
+#     # number of non zero values that k can be in Witherthen's paper, equation (19)
+#     N_k = Int(floor(q / 2))
+#     # number of columns of the vandermonde matrix (size of the objective basis, equation (19) in Witherthen's paper)
+#     num_cols = Int((N_k + 1) * ((6 * (N_k + 1) * (q - N_k + 1)) - ((3q - 2N_k + 5) * N_k)) / 6)
+
+#     # initializing the vandermonde matrix
+#     V = zeros(T, (size(nodes, 2), num_cols))
+#     dVdx = zeros(T, (size(nodes, 2), num_cols))
+#     dVdy = zeros(T, (size(nodes, 2), num_cols))
+#     dVdz = zeros(T, (size(nodes, 2), num_cols))
+
+#     # building an array of polynomial degrees
+#     polynomials = Vector{Tuple{Int, Int, Int}}(undef, num_cols)
+#     poly_idx = 1
+#     for k = 0:2:q
+#         for i = 0:q-k
+#             for j = i:q-k-i
+#                 polynomials[poly_idx] = (i, j, k)
+#                 poly_idx += 1
+#             end
+#         end
+#     end
+#     @assert(num_cols == poly_idx-1)
+
+#     # updating the vandermonde matrix 
+#     @threads for col = 1:num_cols
+#         i, j, k = polynomials[col]
+#         V[:, col] = ψ_prism(nodes, i, j, k)
+#         if compute_grad
+#             dψdx, dψdy, dψdz = ∇ψ_prism(nodes, i, j, k)
+#             dVdx[:, col] .= dψdx
+#             dVdy[:, col] .= dψdy
+#             dVdz[:, col] .= dψdz
+#         end
+#     end
+
+#     return V, dVdx, dVdy, dVdz
+# end
 
 ########## Optimization
 
@@ -839,6 +928,9 @@ function levenberg_marquardt!(
     @assert (0 < conv_check_freq) "frequence of convergence rate check must be positive"
 	# @assert (test_domain(cub; params=true)) "initial cubature must have interior nodes and non-negative weights"
 
+    # matrix inversion error indicator
+    matrix_inversion_error = false
+
     # number of iterations completed 
     iter = 0
 
@@ -853,7 +945,7 @@ function levenberg_marquardt!(
     end
 
     # initial cubature is good enough ?
-    res < tol ? (return iter, res) : nothing
+    res < tol ? (return iter, res, matrix_inversion_error) : nothing
     
     # collecting parameters and orbits of cubature 
     v = zeros(T, cub.num_params+cub.num_orbits)
@@ -875,8 +967,8 @@ function levenberg_marquardt!(
 			dv[mask] = pinv(H[mask, mask], machine_precision(T)) * g[mask]
 		catch e 
             # hist ? println("lma failed after $iter iterations due to matrix inversion error $e: res=$(Float64(res))") : nothing
-            hist ? println("lma failed after $iter iterations due to matrix inversion error: res=$(Float64(res))") : nothing
-			return iter, res
+            hist ? println("lma failed after $iter iterations due to matrix inversion error: res = $(Float64(res))") : nothing
+			return iter, res, !matrix_inversion_error
 		end
 
         # updating the variables 
@@ -898,7 +990,7 @@ function levenberg_marquardt!(
         if res_new < res 
             res = res_new 
             # cubature is good enough 
-            res < tol ? (return iter, res) : nothing
+            res < tol ? (return iter, res, matrix_inversion_error) : nothing
             # updating the cubature's residual vector and its derivative 
             F = F_new 
             dF = dF_new
@@ -917,14 +1009,14 @@ function levenberg_marquardt!(
         if iter % conv_check_freq == 0
             if init_res / res < 10^(iter ÷ conv_check_freq)
                 hist ? println("lma stopped at iteration $iter due to slow convergence rate: res = $(Float64(res))") : nothing
-                return iter, res
+                return iter, res, matrix_inversion_error
             end
         end
 
     end
 
     hist ? println("lma failed to converge after $iter iterations: res = $(Float64(res))") : nothing
-    return iter, res
+    return iter, res, matrix_inversion_error
 end
 
 end

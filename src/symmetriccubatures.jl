@@ -1069,7 +1069,7 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian/barycentric parameters
-        params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
+        # params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         diff_params = diff_cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         # α, β = params[1:2]
         dα, dβ = diff_params[1:2]
