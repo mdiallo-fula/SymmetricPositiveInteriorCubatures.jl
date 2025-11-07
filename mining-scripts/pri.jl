@@ -8,20 +8,20 @@ tol = 100 * machine_precision(T)
 exp = false
 exp_trans_param = 0.01 
 
-max_iter = 2000
-conv_check_freq = 125
+max_iter = 2400
+conv_check_freq = 200
 
 full_tensor = false
 initial_guess = tensor_cubature_pri
 full_tensor ? initialization_record = "$(nameof(initial_guess)):full_tensor" : 
               initialization_record = "$(nameof(initial_guess)):!full_tensor"
 
-sym_bundles = [[6], [5, 4], [3, 2], [1]]
-sym_bundle_priorities = [T[1e0], T[1e0, 1e2], T[1e0, 1e2], T[1e0]]
+sym_bundles = [[6], [5], [4], [3], [2], [1]]
+sym_bundle_priorities = [T[1e0], T[1e0], T[1e0], T[1e0], [1e0], T[1e0]]
 prioriotize_small_weights = true
 within_sym_prioritization::Function = prioritize_sym_orbits_v11!
-within_sym_prioritization_strength::T = 0.0
-skippable_syms = [[5], [3]]
+within_sym_prioritization_strength::T = 10.0
+skippable_syms = [Int[]]
 
 degrees = Int[]
 cubature_nodes = Int[]
@@ -32,7 +32,7 @@ file_cubatures = true
 file_local_performance = true 
 file_global_performance = true
 
-for degree = 1:13
+for degree = 15:20
     ## initializing cubature 
     cub = initial_guess(T, degree, exp; exp_trans_param = exp_trans_param, full_tensor = full_tensor)
     num_iter, _ = levenberg_marquardt!(cub, degree; tol = tol, max_iter = max_iter, conv_check_freq = conv_check_freq, 
@@ -57,7 +57,7 @@ for degree = 1:13
                                 within_sym_prioritization_strength = within_sym_prioritization_strength, 
                                 prioriotize_small_weights = prioriotize_small_weights, skippable_syms = skippable_syms, 
                                 tol = tol, max_iter = max_iter, conv_check_freq = conv_check_freq, hist = true, verbose = true)
-	# sleep(60)
+	sleep(60)
     end
     # testing domain and accuracy
     !test_domain(cub; verbose = true) || !test_accuracy(cub, degree, 2tol; verbose = true) ? (println(); continue) : nothing
@@ -76,7 +76,7 @@ for degree = 1:13
     if file_local_performance
         local_benchmark_file(tol, max_iter, conv_check_freq, initialization_record, sym_bundles, sym_bundle_priorities, prioriotize_small_weights, 
                             within_sym_prioritization, within_sym_prioritization_strength, skippable_syms, cub, degree, num_iter, 
-                            joinpath("..", "data", "results", "pri", "local_benchmark_pri_vf2.csv"))
+                            joinpath("..", "data", "results", "pri", "local_benchmark_pri_v2.csv"))
     end
 
     ## global performance info update 
@@ -94,7 +94,7 @@ if file_global_performance
     global_benchmark_file(tol, max_iter, conv_check_freq, exp, exp_trans_param, initialization_record, sym_bundles, sym_bundle_priorities, 
                         prioriotize_small_weights, within_sym_prioritization, within_sym_prioritization_strength, skippable_syms, 
                         degrees, cubature_nodes, total_nodes, total_iter, 
-                        joinpath("..", "data", "results", "pri", "global_benchmark_pri_vf2.csv"))
+                        joinpath("..", "data", "results", "pri", "global_benchmark_pri_v2.csv"))
 end
 
 
