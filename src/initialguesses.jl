@@ -7,7 +7,7 @@ using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, DEF
                             inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info,
 							brief_orbit_info, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI, calc_weights
 using ..CubatureFiling: get_cubature_sqr, get_cubature_tri, get_cubature_tet, get_cubature_filename, get_decimals
-using ..CubatureManipulation: add_orbit!
+using ..CubatureManipulation: add_orbit!, remove_orbit!
 using ..CubatureSolver: levenberg_marquardt!
 
 import GaussQuadrature: legendre
@@ -32,8 +32,9 @@ returns a cubature on the square made up of a tensor product of gauss quadrature
 * `cub`: positive interior symmetric cubature on the square 
 
 """
-function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
+function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM, drop_rate::T = 0.0) where {T<:Number}
     @assert (0 <= degree) "cubature degree must be non negative"
+	@assert (-1 < drop_rate < 1) "drop rate must be in (-1,1)"
 
     # number of gauss quadrature orbits on (0, 1)
     num_gauss_params = Int(ceil((degree - 1) / 4))
@@ -80,6 +81,20 @@ function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
         end
     end
 
+	# dropping some orbits from S4
+	num_S4 = (num_gauss_params^2 - num_gauss_params) ÷ 2
+	if drop_rate < 0.0
+		# S4
+		for sym_orbit = cub.num_sym_orbits[4]:-1:1
+			(num_S4 - sym_orbit + 1) / num_S4 < abs(drop_rate) ? remove_orbit!(cub, 4, sym_orbit) : break
+		end
+	else
+		# S4
+		for sym_orbit = 1:cub.num_sym_orbits[4]
+			sym_orbit / num_S4 < drop_rate ? remove_orbit!(cub, 4, 1) : break
+		end
+	end
+
     return cub
 end
 
@@ -99,8 +114,9 @@ returns a cubature on the cube made up of a tensor product of gauss quadratures
 * `cub`: positive interior symmetric cubature on the cube 
 
 """
-function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
+function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM, drop_rate::T = 0.0) where {T<:Number}
     @assert (0 <= degree) "cubature degree must be non negative"
+	@assert (-1 < drop_rate < 1) "drop rate must be in (-1,1)"
     
     # number of gauss quadrature orbits on (0, 1)
     num_gauss_params = Int(ceil((degree - 1) / 4))
@@ -201,6 +217,38 @@ function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_p
             end
         end
     end
+
+	# dropping some orbits
+	num_S5 = (num_gauss_params^2 - num_gauss_params) ÷ 2
+	num_S6 = (num_gauss_params^2 - num_gauss_params)
+	num_S7 = ((((num_gauss_params-1)*(num_gauss_params-2))÷2) + (((2num_gauss_params-3)*(num_gauss_params-1)*(num_gauss_params-2))÷6))÷2
+	if drop_rate < 0.0
+		# S5
+		for sym_orbit = cub.num_sym_orbits[5]:-1:1
+			(num_S5 - sym_orbit + 1) / num_S5 < abs(drop_rate) ? remove_orbit!(cub, 5, sym_orbit) : break
+		end
+		# S6
+		for sym_orbit = cub.num_sym_orbits[6]:-1:1
+			(num_S6 - sym_orbit + 1) / num_S6 < abs(drop_rate) ? remove_orbit!(cub, 6, sym_orbit) : break
+		end
+		# S7
+		for sym_orbit = cub.num_sym_orbits[7]:-1:1
+			(num_S7 - sym_orbit + 1) / num_S7 < abs(drop_rate) ? remove_orbit!(cub, 7, sym_orbit) : break
+		end
+	else
+		# S5
+		for sym_orbit = 1:cub.num_sym_orbits[5]
+			sym_orbit / num_S5 < drop_rate ? remove_orbit!(cub, 5, 1) : break
+		end
+		# S6
+		for sym_orbit = 1:cub.num_sym_orbits[6]
+			sym_orbit / num_S6 < drop_rate ? remove_orbit!(cub, 6, 1) : break
+		end
+		# S7
+		for sym_orbit = 1:cub.num_sym_orbits[7]
+			sym_orbit / num_S7 < drop_rate ? remove_orbit!(cub, 7, 1) : break
+		end
+	end
 
     return cub
 end
@@ -679,7 +727,7 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 
 	# updating the cubature
 	# S1 
-	cub_tri.weights[end] == 0.0 ? cart_weight = machine_precision(type) : 
+	cub_tri.weights[end] == 0.0 ? cart_weight = 2machine_precision(type) : 
 								  cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[end]
 	cub_tri.centroid ? cub.orbit_weights[1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param) : 
 					   nothing
@@ -687,7 +735,7 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
 	if cub_tri.centroid
 		for i = 1:num_gauss_params
 			# weight 
-			cub_tri.weights[end] == 0.0 ? cart_weight = machine_precision(type) : 
+			cub_tri.weights[end] == 0.0 ? cart_weight = 2machine_precision(type) : 
 										  cart_weight = gauss_weights[num_gauss_params+i+1] * cub_tri.weights[end]
 			cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
 			# parameter 

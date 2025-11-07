@@ -5,6 +5,8 @@ export test_accuracy, test_domain
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, cartesian_param,
                             cartesian_weight
 
+using Base.Threads
+
 """
 ### CubatureTesting.monomial_integral_sqr{T}
 returns the integration of a monomial over the square 
@@ -24,7 +26,7 @@ function monomial_integral_sqr(type::Type{T}, x_degree::Int, y_degree::Int) wher
     exact_integral::type = 0
 
     if x_degree % 2 == 0 && y_degree % 2 == 0
-        exact_integral = 4 / ((x_degree + 1) * (y_degree + 1))
+        exact_integral = type(4) / type((x_degree + 1) * (y_degree + 1))
     end
 
     return exact_integral
@@ -50,7 +52,7 @@ function monomial_integral_cube(type::Type{T}, x_degree::Int, y_degree::Int, z_d
     exact_integral::type = 0
 
     if x_degree % 2 == 0 && y_degree % 2 == 0 && z_degree % 2 == 0
-        exact_integral = 8 / ((x_degree + 1) * (y_degree + 1) * (z_degree + 1))
+        exact_integral = type(8) / type((x_degree + 1) * (y_degree + 1) * (z_degree + 1))
     end
 
     return exact_integral
@@ -78,14 +80,14 @@ function monomial_integral_pyr(type::Type{T}, x_degree::Int, y_degree::Int, z_de
     if x_degree % 2 == 0 && y_degree % 2 == 0
         if z_degree % 2 == 0
             for r = 0:2:x_degree+y_degree+2
-                exact_integral += 2 * binomial(x_degree+y_degree+2, r) / (z_degree + r + 1)
+                exact_integral += type(2 * binomial(x_degree+y_degree+2, r)) / type(z_degree + r + 1)
             end
         else 
             for r = 1:2:x_degree+y_degree+2
-                exact_integral -= 2 * binomial(x_degree+y_degree+2, r) / (z_degree + r + 1)
+                exact_integral -= type(2 * binomial(x_degree+y_degree+2, r)) / type(z_degree + r + 1)
             end
         end
-        exact_integral /= (x_degree + 1) * (y_degree + 1) * 2^(x_degree + y_degree)
+        exact_integral /= type((x_degree + 1) * (y_degree + 1) * 2^(x_degree + y_degree))
     end
 
     return exact_integral
@@ -111,8 +113,8 @@ function monomial_integral_pri(type::Type{T}, x_degree::Int, y_degree::Int, z_de
     exact_integral::T = 0
 
     if z_degree % 2 == 0
-        exact_integral += ((1 - (-1)^(x_degree + y_degree + 2)) / (x_degree + y_degree + 2)) - ((1 - (-1)^(y_degree + 1)) / (y_degree + 1))
-        exact_integral *= (2 * (-1)^(x_degree + 1)) / ((z_degree + 1) * (x_degree + 1))
+        exact_integral += (type(1 - (-1)^(x_degree + y_degree + 2)) / type(x_degree + y_degree + 2)) - (type(1 - (-1)^(y_degree + 1)) / type(y_degree + 1))
+        exact_integral *= type(2 * (-1)^(x_degree + 1)) / type((z_degree + 1) * (x_degree + 1))
     end
 
     return exact_integral
