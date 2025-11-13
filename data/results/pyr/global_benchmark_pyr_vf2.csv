@@ -34,3 +34,8 @@ Float64,2.220446049250313e-14,5000,25,false,0.01,tensor_cubature_pyr:!full_tenso
 Float64,2.220446049250313e-14,5000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,15.0,[2],10;11;12;13;14,81;93;121;148;182,625,74430
 Float64,2.220446049250313e-14,5000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,5.0,[2],10;11;12;13;14,83;94;121;146;193,637,87605
 Float64,2.220446049250313e-14,5000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,10.0,[2],10;11;12;13;14,77;92;121;146;178,614,74300
+Float64,2.220446049250313e-14,1000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,10.0,[2],10;11;12;13;14,77;92;121;149;177,616,63754
+Float64,2.220446049250313e-14,1000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,0.0,[2],10;11;12;13;14,84;94;121;146;195,640,75989
+Float64,2.220446049250313e-14,1000,25,false,0.01,geometric_cubature_pyr_v2,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,0.0,[2],10;11;12;13;14,80;96;128;149;181,634,98890
+Float64,2.220446049250313e-14,2000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,7.0,[2],10;11;12;13;14,85;94;121;143;177,620,67202
+Float64,2.220446049250313e-14,2000,25,false,0.01,tensor_cubature_pyr:!full_tensor,[4];[3;2];[1],[1.0];[100.0;1.0];[1.0],true,prioritize_sym_orbits_v111!,10.0,[2],10;11;12;13;14,77;92;121;149;178,617,70789
