@@ -16,10 +16,10 @@ Line 1:
 [s1, s2, ..., sm]
 
 Lines 2 to 1 + s1:
-<parameters> <weight>
+parameters weight
 
 Lines 2 + s1 to 1 + s1 + s2:
-<parameters> <weight>
+parameters weight
 
 and so on for each symmetry.
 
@@ -31,11 +31,11 @@ The expanded format lists all quadrature nodes explicitly.
 
 In 3D:
 
-Line 1:
-x-coordinate, y-coordinate, z-coordinate, weight
+Line 1 (heade):
+"x-coordinate", "y-coordinate", "z-coordinate", "weight"
 
 Lines > 1:
-<x-coordinate>, <y-coordinate>, <z-coordinate>, <weight>
+x-coordinate, y-coordinate, z-coordinate, weight
 
 In 2D, the format is identical except the z-coordinate column is omitted.
 
