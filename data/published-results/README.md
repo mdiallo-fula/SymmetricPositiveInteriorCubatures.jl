@@ -31,7 +31,7 @@ The expanded format lists all quadrature nodes explicitly.
 
 In 3D:
 
-Line 1 (heade):
+Line 1:
 "x-coordinate", "y-coordinate", "z-coordinate", "weight"
 
 Lines > 1:
