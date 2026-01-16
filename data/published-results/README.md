@@ -1,5 +1,7 @@
 Title: High-Order Symmetric Positive Interior Quadrature Rules on Two and Three Dimensional Domains
+
 Authors: Moustapha Diallo and Zelalem Arega Worku
+
 Contact: <mdiallo@uwaterloo.ca>
 
 # Quadrature Rule File Formats
