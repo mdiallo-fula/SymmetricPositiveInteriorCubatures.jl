@@ -54,5 +54,3 @@ For a quadrature rule of degree q, the absolute error in any monomial integral o
 
 - less than 1e-13 for Float64 files
 - less than 1e-66 for BigFloat files
-
-These bounds apply to both compact and expanded formats.
