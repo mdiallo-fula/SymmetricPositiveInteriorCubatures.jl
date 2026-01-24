@@ -1,11 +1,11 @@
 module InitialGuesses
 
 export tensor_cubature_sqr, tensor_cubature_cube, tensor_cubature_pyr, tensor_cubature_pri, add_tet_orbits!,
-	   add_tri_orbits!, tensor_cubature_tri, geometric_cubature_pyr_v1, geometric_cubature_pyr_v2
+    add_tri_orbits!, tensor_cubature_tri, geometric_cubature_pyr_v1, geometric_cubature_pyr_v2
 
 using ..SymmetricCubatures: SymmetricCubature, Square, Cube, Pyramid, Prism, DEFAULT_EXP_TRANS_PARAM,
-                            inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info,
-							brief_orbit_info, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI, calc_weights
+    inverse_cartesian_weight, inverse_cartesian_param, machine_precision, orbit_info,
+    brief_orbit_info, NUM_SYM_CUBE, NUM_SYM_PYR, NUM_SYM_PRI, calc_weights, MARGIN
 using ..CubatureFiling: get_cubature_sqr, get_cubature_tri, get_cubature_tet, get_cubature_filename, get_decimals
 using ..CubatureManipulation: add_orbit!, remove_orbit!
 using ..CubatureSolver: levenberg_marquardt!
@@ -32,40 +32,39 @@ returns a cubature on the square made up of a tensor product of gauss quadrature
 * `cub`: positive interior symmetric cubature on the square 
 
 """
-function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM, drop_rate::T = 0.0) where {T<:Number}
+function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
     @assert (0 <= degree) "cubature degree must be non negative"
-	@assert (-1 < drop_rate < 1) "drop rate must be in (-1,1)"
 
     # number of gauss quadrature orbits on (0, 1)
     num_gauss_params = Int(ceil((degree - 1) / 4))
     # guass quadrature
     # gauss_params, gauss_weights = legendre(type, 2num_gauss_params + 1)
-	gauss_params, gauss_weights = gausslegendre(2num_gauss_params + 1)
+    gauss_params, gauss_weights = gausslegendre(2num_gauss_params + 1)
 
     # initializing the cubature on the square 
     num_sym_orbits::Vector{Int} = [1, num_gauss_params, num_gauss_params, (num_gauss_params^2 - num_gauss_params) ÷ 2]
-    cub = Square{type}(; num_sym_orbits = num_sym_orbits, exp = exp, exp_trans_param = exp_trans_param)
+    cub = Square{type}(; num_sym_orbits=num_sym_orbits, exp=exp, exp_trans_param=exp_trans_param)
 
     # updating the parameters and orbit weights 
     # S1 
-    cub.orbit_weights[1] = inverse_cartesian_weight(exp, gauss_weights[num_gauss_params+1]^2; exp_trans_param = exp_trans_param)
+    cub.orbit_weights[1] = inverse_cartesian_weight(exp, gauss_weights[num_gauss_params+1]^2; exp_trans_param=exp_trans_param)
     # S2 
     for i = 1:num_gauss_params
         # parameters 
         cart_param = gauss_params[num_gauss_params+i+1]
-        cub.params[i] = inverse_cartesian_param(exp, cart_param; exp_trans_param = exp_trans_param)
+        cub.params[i] = inverse_cartesian_param(exp, cart_param; exp_trans_param=exp_trans_param)
         # weights
         cart_weight = gauss_weights[num_gauss_params+1] * gauss_weights[num_gauss_params+i+1]
-        cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+        cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
     end
     # S3 
     for i = 1:num_gauss_params
         # parameters 
         cart_param = gauss_params[num_gauss_params+i+1]
-        cub.params[num_gauss_params+i] = inverse_cartesian_param(exp, cart_param; exp_trans_param = exp_trans_param)
+        cub.params[num_gauss_params+i] = inverse_cartesian_param(exp, cart_param; exp_trans_param=exp_trans_param)
         # weights
         cart_weight = gauss_weights[num_gauss_params+i+1]^2
-        cub.orbit_weights[num_gauss_params+i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+        cub.orbit_weights[num_gauss_params+i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
     end
     # S4 
     for i = 1:num_gauss_params-1
@@ -74,26 +73,12 @@ function tensor_cubature_sqr(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
             first_param_idx, last_param_idx, _, _ = orbit_info(cub, 4, sym_orbit)
             # parameters 
             cart_params = type[gauss_params[num_gauss_params+i+1]/gauss_params[num_gauss_params+j+1], gauss_params[num_gauss_params+j+1]]
-            cub.params[first_param_idx:last_param_idx] .=  inverse_cartesian_param.(exp, cart_params; exp_trans_param = exp_trans_param)
+            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
             # weight 
             cart_weight = gauss_weights[num_gauss_params+i+1] * gauss_weights[num_gauss_params+j+1]
-            cub.orbit_weights[sum(cub.num_sym_orbits[1:3])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+            cub.orbit_weights[sum(cub.num_sym_orbits[1:3])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
         end
     end
-
-	# dropping some orbits from S4
-	num_S4 = (num_gauss_params^2 - num_gauss_params) ÷ 2
-	if drop_rate < 0.0
-		# S4
-		for sym_orbit = cub.num_sym_orbits[4]:-1:1
-			(num_S4 - sym_orbit + 1) / num_S4 < abs(drop_rate) ? remove_orbit!(cub, 4, sym_orbit) : break
-		end
-	else
-		# S4
-		for sym_orbit = 1:cub.num_sym_orbits[4]
-			sym_orbit / num_S4 < drop_rate ? remove_orbit!(cub, 4, 1) : break
-		end
-	end
 
     return cub
 end
@@ -114,54 +99,53 @@ returns a cubature on the cube made up of a tensor product of gauss quadratures
 * `cub`: positive interior symmetric cubature on the cube 
 
 """
-function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM, drop_rate::T = 0.0) where {T<:Number}
+function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
     @assert (0 <= degree) "cubature degree must be non negative"
-	@assert (-1 < drop_rate < 1) "drop rate must be in (-1,1)"
-    
+
     # number of gauss quadrature orbits on (0, 1)
     num_gauss_params = Int(ceil((degree - 1) / 4))
     # guass quadrature
     # gauss_params, gauss_weights = legendre(type, 2num_gauss_params + 1)
-	gauss_params, gauss_weights = gausslegendre(2num_gauss_params + 1)
+    gauss_params, gauss_weights = gausslegendre(2num_gauss_params + 1)
 
     # initializing the cubature on the square 
     num_sym_orbits::Vector{Int} = zeros(Int, NUM_SYM_CUBE)
-	num_sym_orbits[1] = 1
-	num_sym_orbits[2:4] .= num_gauss_params 
-	num_sym_orbits[5] = (num_gauss_params^2 - num_gauss_params) ÷ 2
-	num_sym_orbits[6] = num_gauss_params^2 - num_gauss_params
-	num_sym_orbits[7] = ((((num_gauss_params-1)*(num_gauss_params-2))÷2) + (((2num_gauss_params-3)*(num_gauss_params-1)*(num_gauss_params-2))÷6))÷2
-    cub = Cube{type}(; num_sym_orbits = num_sym_orbits, exp = exp, exp_trans_param = exp_trans_param)
+    num_sym_orbits[1] = 1
+    num_sym_orbits[2:4] .= num_gauss_params
+    num_sym_orbits[5] = (num_gauss_params^2 - num_gauss_params) ÷ 2
+    num_sym_orbits[6] = num_gauss_params^2 - num_gauss_params
+    num_sym_orbits[7] = ((((num_gauss_params - 1) * (num_gauss_params - 2)) ÷ 2) + (((2num_gauss_params - 3) * (num_gauss_params - 1) * (num_gauss_params - 2)) ÷ 6)) ÷ 2
+    cub = Cube{type}(; num_sym_orbits=num_sym_orbits, exp=exp, exp_trans_param=exp_trans_param)
 
     # updating the parameters and orbit weights 
     # S1
-    cub.orbit_weights[1] = inverse_cartesian_weight(exp, gauss_weights[num_gauss_params+1]^3; exp_trans_param = exp_trans_param)
+    cub.orbit_weights[1] = inverse_cartesian_weight(exp, gauss_weights[num_gauss_params+1]^3; exp_trans_param=exp_trans_param)
     # S2
     for i = 1:num_gauss_params
         # parameters 
         cart_param = gauss_params[num_gauss_params+i+1]
-        cub.params[i] = inverse_cartesian_param(exp, cart_param; exp_trans_param = exp_trans_param)
+        cub.params[i] = inverse_cartesian_param(exp, cart_param; exp_trans_param=exp_trans_param)
         # weights
         cart_weight = gauss_weights[num_gauss_params+1]^2 * gauss_weights[num_gauss_params+i+1]
-        cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+        cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
     end
     # S3
     for i = 1:num_gauss_params
         # parameters 
         cart_param = gauss_params[num_gauss_params+i+1]
-        cub.params[num_gauss_params+i] = inverse_cartesian_param(exp, cart_param; exp_trans_param = exp_trans_param)
+        cub.params[num_gauss_params+i] = inverse_cartesian_param(exp, cart_param; exp_trans_param=exp_trans_param)
         # weights
         cart_weight = gauss_weights[num_gauss_params+i+1]^3
-        cub.orbit_weights[num_gauss_params+i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+        cub.orbit_weights[num_gauss_params+i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
     end
     # S4
     for i = 1:num_gauss_params
         # parameters 
         cart_param = gauss_params[num_gauss_params+i+1]
-        cub.params[2num_gauss_params+i] = inverse_cartesian_param(exp, cart_param; exp_trans_param = exp_trans_param)
+        cub.params[2num_gauss_params+i] = inverse_cartesian_param(exp, cart_param; exp_trans_param=exp_trans_param)
         # weights
         cart_weight = gauss_weights[num_gauss_params+1] * gauss_weights[num_gauss_params+i+1]^2
-        cub.orbit_weights[2num_gauss_params+i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+        cub.orbit_weights[2num_gauss_params+i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
     end
     # S5 
     for i = 1:num_gauss_params-1
@@ -170,85 +154,53 @@ function tensor_cubature_cube(type::Type{T}, degree::Int, exp::Bool; exp_trans_p
             first_param_idx, last_param_idx, _, _ = orbit_info(cub, 5, sym_orbit)
             # parameters 
             cart_params = type[gauss_params[num_gauss_params+i+1]/gauss_params[num_gauss_params+j+1], gauss_params[num_gauss_params+j+1]]
-            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param = exp_trans_param)
+            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
             # weight 
             cart_weight = gauss_weights[num_gauss_params+1] * gauss_weights[num_gauss_params+i+1] * gauss_weights[num_gauss_params+j+1]
-            cub.orbit_weights[sum(cub.num_sym_orbits[1:4])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+            cub.orbit_weights[sum(cub.num_sym_orbits[1:4])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
         end
     end
     # S6 
     for i = 1:num_gauss_params-1
         for j = i+1:num_gauss_params
-			## orbit 1
+            ## orbit 1
             sym_orbit = 2((((j - 1) * (j - 2)) ÷ 2) + i) - 1
             first_param_idx, last_param_idx, _, _ = orbit_info(cub, 6, sym_orbit)
             # parameters 
             cart_params = type[gauss_params[num_gauss_params+i+1], gauss_params[num_gauss_params+j+1]]
-            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param = exp_trans_param)
+            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
             # weight 
             cart_weight = gauss_weights[num_gauss_params+i+1]^2 * gauss_weights[num_gauss_params+j+1]
-            cub.orbit_weights[sum(cub.num_sym_orbits[1:5])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
-			## orbit 2
-			sym_orbit += 1
+            cub.orbit_weights[sum(cub.num_sym_orbits[1:5])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+            ## orbit 2
+            sym_orbit += 1
             first_param_idx, last_param_idx, _, _ = orbit_info(cub, 6, sym_orbit)
             # parameters 
             cart_params = type[gauss_params[num_gauss_params+j+1], gauss_params[num_gauss_params+i+1]]
-            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param = exp_trans_param)
+            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
             # weight 
             cart_weight = gauss_weights[num_gauss_params+j+1]^2 * gauss_weights[num_gauss_params+i+1]
-            cub.orbit_weights[sum(cub.num_sym_orbits[1:5])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+            cub.orbit_weights[sum(cub.num_sym_orbits[1:5])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
         end
     end
     # S7 
     for i = 1:num_gauss_params-2
         for j = i+1:num_gauss_params-1
             for k = j+1:num_gauss_params
-                sym_orbit = ((num_gauss_params*(num_gauss_params-1)*(i-1) - (2num_gauss_params-1)*((i*(i-1))÷2) + ((i*(i-1)*(2i-1)) ÷ 6)) ÷ 2)
-				sym_orbit += (j-i-1)*num_gauss_params - ((j*(j-1))÷2) + ((i*(i+1))÷2) + k - j
-				# @show sym_orbit
+                sym_orbit = ((num_gauss_params * (num_gauss_params - 1) * (i - 1) - (2num_gauss_params - 1) * ((i * (i - 1)) ÷ 2) + ((i * (i - 1) * (2i - 1)) ÷ 6)) ÷ 2)
+                sym_orbit += (j - i - 1) * num_gauss_params - ((j * (j - 1)) ÷ 2) + ((i * (i + 1)) ÷ 2) + k - j
+                # @show sym_orbit
                 first_param_idx, last_param_idx, _, _ = orbit_info(cub, 7, sym_orbit)
                 # parameters 
-                cart_params = type[gauss_params[num_gauss_params+i+1]/gauss_params[num_gauss_params+j+1], 
-								gauss_params[num_gauss_params+j+1]/gauss_params[num_gauss_params+k+1], gauss_params[num_gauss_params+k+1]]
-                cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param = exp_trans_param)
+                cart_params = type[gauss_params[num_gauss_params+i+1]/gauss_params[num_gauss_params+j+1],
+                    gauss_params[num_gauss_params+j+1]/gauss_params[num_gauss_params+k+1], gauss_params[num_gauss_params+k+1]]
+                cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
                 # weight 
                 cart_weight = gauss_weights[num_gauss_params+i+1] * gauss_weights[num_gauss_params+j+1] * gauss_weights[num_gauss_params+k+1]
-                cub.orbit_weights[sum(cub.num_sym_orbits[1:6])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
+                cub.orbit_weights[sum(cub.num_sym_orbits[1:6])+sym_orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
             end
         end
     end
-
-	# dropping some orbits
-	num_S5 = (num_gauss_params^2 - num_gauss_params) ÷ 2
-	num_S6 = (num_gauss_params^2 - num_gauss_params)
-	num_S7 = ((((num_gauss_params-1)*(num_gauss_params-2))÷2) + (((2num_gauss_params-3)*(num_gauss_params-1)*(num_gauss_params-2))÷6))÷2
-	if drop_rate < 0.0
-		# S5
-		for sym_orbit = cub.num_sym_orbits[5]:-1:1
-			(num_S5 - sym_orbit + 1) / num_S5 < abs(drop_rate) ? remove_orbit!(cub, 5, sym_orbit) : break
-		end
-		# S6
-		for sym_orbit = cub.num_sym_orbits[6]:-1:1
-			(num_S6 - sym_orbit + 1) / num_S6 < abs(drop_rate) ? remove_orbit!(cub, 6, sym_orbit) : break
-		end
-		# S7
-		for sym_orbit = cub.num_sym_orbits[7]:-1:1
-			(num_S7 - sym_orbit + 1) / num_S7 < abs(drop_rate) ? remove_orbit!(cub, 7, sym_orbit) : break
-		end
-	else
-		# S5
-		for sym_orbit = 1:cub.num_sym_orbits[5]
-			sym_orbit / num_S5 < drop_rate ? remove_orbit!(cub, 5, 1) : break
-		end
-		# S6
-		for sym_orbit = 1:cub.num_sym_orbits[6]
-			sym_orbit / num_S6 < drop_rate ? remove_orbit!(cub, 6, 1) : break
-		end
-		# S7
-		for sym_orbit = 1:cub.num_sym_orbits[7]
-			sym_orbit / num_S7 < drop_rate ? remove_orbit!(cub, 7, 1) : break
-		end
-	end
 
     return cub
 end
@@ -268,18 +220,18 @@ maps a node on the standard tetrahedra to a node on the tetrahedra with vertices
 
 """
 function tetrahedra_map(coords::Vector{T}) where {T<:Number}
-	@assert (length(coords) == 3) "coordinates must be 3D"
-	for i in eachindex(coords)
-		@assert (-1 <= coords[i]) "input coordinates must be in standard tetrahedra"
-	end
-	@assert (sum(coords) <= -1) "input coordinates must be in standard tetrahedra"
+    @assert (length(coords) == 3) "coordinates must be 3D"
+    for i in eachindex(coords)
+        @assert (-1 <= coords[i]) "input coordinates must be in standard tetrahedra"
+    end
+    @assert (sum(coords) <= -1) "input coordinates must be in standard tetrahedra"
 
-	# translation
+    # translation
     mapped_coords = coords + T[1, 1, 0]
     # rotation and scaling 
-    mapped_coords = (1/2) * [1 -1 0; 1 1 0; 0 0 2] * mapped_coords
+    mapped_coords = (1 / 2) * [1 -1 0; 1 1 0; 0 0 2] * mapped_coords
 
-	return mapped_coords
+    return mapped_coords
 end
 
 """
@@ -295,16 +247,16 @@ maps a node on the standard triangle to a node on the tetrahedra with vertices (
 
 """
 function triangle_map(coords::Vector{T}) where {T<:Number}
-	@assert (length(coords) == 2) "coordinates must be 2D"
-	for i in eachindex(coords)
-		@assert (-1 <= coords[i]) "input coordinates must be in standard tetrahedra"
-	end
-	@assert (sum(coords) <= 0) "input coordinates must be in standard tetrahedra"
+    @assert (length(coords) == 2) "coordinates must be 2D"
+    for i in eachindex(coords)
+        @assert (-1 <= coords[i]) "input coordinates must be in standard tetrahedra"
+    end
+    @assert (sum(coords) <= 0) "input coordinates must be in standard tetrahedra"
 
-	# translating the centroid to the y-axis
-	mapped_coords = coords + T[1 + (coords[2] - 1)/2, 0]
+    # translating the centroid to the y-axis
+    mapped_coords = coords + T[1+(coords[2]-1)/2, 0]
 
-	return mapped_coords
+    return mapped_coords
 end
 
 """
@@ -317,36 +269,36 @@ adds the triangular cubature `tri_cub` to the pyramid cubature `cub`
 * `diag_tri`: indicates whether to place the triangle on the diagonals of the pyramid
 
 """
-function add_tri_orbits!(cub::Pyramid{T}, tri_cub::SummationByParts.TriSymCub{T}; diag_tri::Bool = true) where {T}
+function add_tri_orbits!(cub::Pyramid{T}, tri_cub::SummationByParts.TriSymCub{T}; diag_tri::Bool=true) where {T}
 
-	# getting the nodes and weights of the triangular cubature
-	tri_nodes = SummationByParts.SymCubatures.calcnodes(tri_cub, T[0 1; 1 -1; -1 -1])
-	tri_weights = SummationByParts.SymCubatures.calcweights(tri_cub)
+    # getting the nodes and weights of the triangular cubature
+    tri_nodes = SummationByParts.SymCubatures.calcnodes(tri_cub, T[0 1; 1 -1; -1 -1])
+    tri_weights = SummationByParts.SymCubatures.calcweights(tri_cub)
 
-	# scaling the weights so that they sum to the area of the triangular region on the pyramid
-	diag_tri ? tri_weights *= sqrt(2) : nothing
+    # scaling the weights so that they sum to the area of the triangular region on the pyramid
+    diag_tri ? tri_weights *= sqrt(2) : nothing
 
-	# adding tetrahedra cubature nodes to the pyramid 
-	for i in eachindex(tri_nodes[1,:])
-		# getting node coordinates and weight
-		tri_node = tri_nodes[:, i]
-		tri_weight = tri_weights[i]
-		# the node goes to the S1 symmetry group go the pyramid
-		if abs(tri_node[1]) < machine_precision(T)
-			z = (tri_node[2] + 1) / 2
-			params = inverse_cartesian_param.(cub.exp, [z]; exp_trans_param = cub.exp_trans_param)
-			weight = inverse_cartesian_weight(cub.exp, tri_weight; exp_trans_param = cub.exp_trans_param)
-			add_orbit!(cub, 1, params, weight)
-		# the node goes to the pyramid's S3 symmetry group
-		elseif 0 < tri_node[1]
-			diag_tri ? sym = 3 : sym = 2
-			y = tri_node[1] / ((1 - tri_node[2]) / 2)
-			z = (tri_node[2] + 1) / 2
-			params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
-			weight = inverse_cartesian_weight(cub.exp, tri_weight; exp_trans_param = cub.exp_trans_param)
-			add_orbit!(cub, sym, params, weight)
-		end
-	end
+    # adding tetrahedra cubature nodes to the pyramid 
+    for i in eachindex(tri_nodes[1, :])
+        # getting node coordinates and weight
+        tri_node = tri_nodes[:, i]
+        tri_weight = tri_weights[i]
+        # the node goes to the S1 symmetry group go the pyramid
+        if abs(tri_node[1]) < machine_precision(T)
+            z = (tri_node[2] + 1) / 2
+            params = inverse_cartesian_param.(cub.exp, [z]; exp_trans_param=cub.exp_trans_param)
+            weight = inverse_cartesian_weight(cub.exp, tri_weight; exp_trans_param=cub.exp_trans_param)
+            add_orbit!(cub, 1, params, weight)
+            # the node goes to the pyramid's S3 symmetry group
+        elseif 0 < tri_node[1]
+            diag_tri ? sym = 3 : sym = 2
+            y = tri_node[1] / ((1 - tri_node[2]) / 2)
+            z = (tri_node[2] + 1) / 2
+            params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param=cub.exp_trans_param)
+            weight = inverse_cartesian_weight(cub.exp, tri_weight; exp_trans_param=cub.exp_trans_param)
+            add_orbit!(cub, sym, params, weight)
+        end
+    end
 end
 
 """
@@ -359,48 +311,48 @@ adds the tetrahedra cubature `tet_cub` to a quarter or half of the pyramid cubat
 * `quarter_pyr`: indicates whether the tetrahedra should cover a quarter of the pyramid
 
 """
-function add_tet_orbits!(cub::Pyramid{T}, tet_cub::SummationByParts.TetSymCub{T}; quarter_pyr::Bool = false) where {T}
-	# determining the portion of the pyramid the tetrahedra is mapped to
-	quarter_pyr ? tet_vertices = T[0 0 1; 0 0 -1; 1 1 -1; -1 1 -1] : 
-				  tet_vertices = T[0 0 1; 1 -1 -1; 1 1 -1; -1 1 -1]
-	# getting the nodes and weights of the tetrahedra cubature
-	tet_nodes = SummationByParts.SymCubatures.calcnodes(tet_cub, tet_vertices)
-	tet_weights = SummationByParts.SymCubatures.calcweights(tet_cub)
+function add_tet_orbits!(cub::Pyramid{T}, tet_cub::SummationByParts.TetSymCub{T}; quarter_pyr::Bool=false) where {T}
+    # determining the portion of the pyramid the tetrahedra is mapped to
+    quarter_pyr ? tet_vertices = T[0 0 1; 0 0 -1; 1 1 -1; -1 1 -1] :
+    tet_vertices = T[0 0 1; 1 -1 -1; 1 1 -1; -1 1 -1]
+    # getting the nodes and weights of the tetrahedra cubature
+    tet_nodes = SummationByParts.SymCubatures.calcnodes(tet_cub, tet_vertices)
+    tet_weights = SummationByParts.SymCubatures.calcweights(tet_cub)
 
-	# adding tetrahedra cubature nodes to the pyramid 
-	for i in eachindex(tet_nodes[1,:])
-		# getting node coordinates and weight
-		node = tet_nodes[:, i]
-		weight = tet_weights[i]
+    # adding tetrahedra cubature nodes to the pyramid 
+    for i in eachindex(tet_nodes[1, :])
+        # getting node coordinates and weight
+        node = tet_nodes[:, i]
+        weight = tet_weights[i]
 
-		if -machine_precision(T) <= node[1] && abs(node[1]) <= node[2]
-			# the node goes to the pyramid's S2 symmetry group
-			if abs(node[1]) < machine_precision(T)
-				y = node[2] / ((1 - node[3]) / 2)
-				z = (node[3] + 1) / 2
-				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
-				weight = inverse_cartesian_weight(cub.exp, weight; exp_trans_param = cub.exp_trans_param)
-				quarter_pyr ? add_orbit!(cub, 2, params, weight/2) : add_orbit!(cub, 2, params, weight)
-			# the node goes to the pyramid's S3 symmetry group
-			elseif abs(node[1]-node[2]) <= machine_precision(T)
-				y = node[2] / ((1 - node[3]) / 2)
-				z = (node[3] + 1) / 2
-				params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param = cub.exp_trans_param)
-				weight = inverse_cartesian_weight(cub.exp, weight; exp_trans_param = cub.exp_trans_param)
-				quarter_pyr ? add_orbit!(cub, 3, params, weight/2) : add_orbit!(cub, 3, params, weight)
-			# the node goes to the pyramid's S4 symmetry group
-			elseif 0 < node[1]
-				# node[1] = abs(node[1])
-				x = node[1] / node[2]
-				y = node[2] / ((1 - node[3]) / 2)
-				z = (node[3] + 1) / 2
-				params = inverse_cartesian_param.(cub.exp, [x, y, z]; exp_trans_param = cub.exp_trans_param)
-				weight = inverse_cartesian_weight(cub.exp, weight; exp_trans_param = cub.exp_trans_param)
-				quarter_pyr ? add_orbit!(cub, 4, params, weight/2) : add_orbit!(cub, 4, params, weight)
-			end
-		end
-	end
-	
+        if -machine_precision(T) <= node[1] && abs(node[1]) <= node[2]
+            # the node goes to the pyramid's S2 symmetry group
+            if abs(node[1]) < machine_precision(T)
+                y = node[2] / ((1 - node[3]) / 2)
+                z = (node[3] + 1) / 2
+                params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param=cub.exp_trans_param)
+                weight = inverse_cartesian_weight(cub.exp, weight; exp_trans_param=cub.exp_trans_param)
+                quarter_pyr ? add_orbit!(cub, 2, params, weight / 2) : add_orbit!(cub, 2, params, weight)
+                # the node goes to the pyramid's S3 symmetry group
+            elseif abs(node[1] - node[2]) <= machine_precision(T)
+                y = node[2] / ((1 - node[3]) / 2)
+                z = (node[3] + 1) / 2
+                params = inverse_cartesian_param.(cub.exp, [y, z]; exp_trans_param=cub.exp_trans_param)
+                weight = inverse_cartesian_weight(cub.exp, weight; exp_trans_param=cub.exp_trans_param)
+                quarter_pyr ? add_orbit!(cub, 3, params, weight / 2) : add_orbit!(cub, 3, params, weight)
+                # the node goes to the pyramid's S4 symmetry group
+            elseif 0 < node[1]
+                # node[1] = abs(node[1])
+                x = node[1] / node[2]
+                y = node[2] / ((1 - node[3]) / 2)
+                z = (node[3] + 1) / 2
+                params = inverse_cartesian_param.(cub.exp, [x, y, z]; exp_trans_param=cub.exp_trans_param)
+                weight = inverse_cartesian_weight(cub.exp, weight; exp_trans_param=cub.exp_trans_param)
+                quarter_pyr ? add_orbit!(cub, 4, params, weight / 2) : add_orbit!(cub, 4, params, weight)
+            end
+        end
+    end
+
 end
 
 """
@@ -420,30 +372,34 @@ on the tetrahedra and triangle; the tetrahedra is mapped to a quarter of the pyr
 
 """
 function geometric_cubature_pyr_v1(
-	type::Type{T}, 
-	degree::Int, 
-	exp::Bool; 
-	exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM,
-	tensor_tri::Bool = true
-	) where {T}
-	@assert (0 < degree) "cubature degree must be positive"
+    type::Type{T},
+    degree::Int,
+    exp::Bool;
+    exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM,
+    tensor_tri::Bool=true
+) where {T}
+    @assert (0 < degree) "cubature degree must be positive"
 
-	# initializing cubature 
-	cub = Pyramid{type}(;exp = exp, exp_trans_param = exp_trans_param)
+    # initializing cubature 
+    cub = Pyramid{type}(; exp=exp, exp_trans_param=exp_trans_param)
 
-	# adding tetrahedra cubature 
-	add_tet_orbits!(cub, 
-					get_cubature_tet(T, degree, joinpath(@__DIR__, "..", "data", "building-blocks", "tet_worku", "compact"));
-					quarter_pyr = true)
+    # adding tetrahedra cubature 
+    add_tet_orbits!(cub,
+        get_cubature_tet(T, degree, joinpath(@__DIR__, "..", "data", "building_blocks", "tet_worku", "compact"));
+        quarter_pyr=true)
 
-	# getting the cubature on the triangle
-	tensor_tri ? tri_cub = tensor_cubature_tri(T, degree) :
-				 tri_cub = get_cubature_tri(T, degree, joinpath(@__DIR__, "..", "data", "building-blocks", "tri_worku", "compact"))
-	tri_cub.weights *= 1e-6
-	# adding triangle cubature 
-	add_tri_orbits!(cub, tri_cub; diag_tri = true)
+    # getting the cubature on the triangle
+    tensor_tri ? tri_cub = tensor_cubature_tri(T, degree) :
+    tri_cub = get_cubature_tri(T, degree, joinpath(@__DIR__, "..", "data", "building_blocks", "tri_worku", "compact"))
 
-	return cub
+    # adding triangle cubature 
+    add_tri_orbits!(cub, tri_cub; diag_tri=true)
+
+    # updating weights
+    pyr_volume = 8 / 3
+    cub.orbit_weights .= pyr_volume / cub.num_Nodes
+
+    return cub
 end
 
 """
@@ -463,43 +419,43 @@ on the tetrahedra and triangle; the tetrahedra is mapped to half of the pyramid
 
 """
 function geometric_cubature_pyr_v2(
-	type::Type{T}, 
-	degree::Int, 
-	exp::Bool; 
-	exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM,
-	tensor_tri::Bool = true,
-	tol::T = 100*machine_precision(type)
-	) where {T}
-	@assert (0 < degree) "cubature degree must be positive"
+    type::Type{T},
+    degree::Int,
+    exp::Bool;
+    exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM,
+    tensor_tri::Bool=true,
+    tol::T=100 * machine_precision(type)
+) where {T}
+    @assert (0 < degree) "cubature degree must be positive"
 
-	# initializing cubature 
-	cub = Pyramid{type}(;exp = exp, exp_trans_param = exp_trans_param)
+    # initializing cubature 
+    cub = Pyramid{type}(; exp=exp, exp_trans_param=exp_trans_param)
 
-	# adding tetrahedra cubature 
-	degree < 3 ? add_tet_orbits!(cub, 
-								 get_cubature_tet(T, 
-												  degree, 
-												  joinpath(@__DIR__, "..", "data", "building-blocks", "tet_worku", "compact"));
-								 quarter_pyr = false) :
-				add_tet_orbits!(cub, 
-								 get_cubature_tet(T, 
-												  degree-2, 
-												  joinpath(@__DIR__, "..", "data", "building-blocks", "tet_worku", "compact"));
-								 quarter_pyr = false)
+    # adding tetrahedra cubature 
+    degree < 3 ? add_tet_orbits!(cub,
+        get_cubature_tet(T,
+            degree,
+            joinpath(@__DIR__, "..", "data", "building_blocks", "tet_worku", "compact"));
+        quarter_pyr=false) :
+    add_tet_orbits!(cub,
+        get_cubature_tet(T,
+            degree - 2,
+            joinpath(@__DIR__, "..", "data", "building_blocks", "tet_worku", "compact"));
+        quarter_pyr=false)
 
-	# adding triangle cubature
-	tensor_tri ? add_tri_orbits!(cub, tensor_cubature_tri(T, degree); diag_tri = false) :
-				 add_tri_orbits!(cub, 
-				 				 get_cubature_tri(T, degree, joinpath(@__DIR__, "..", "data", "building-blocks", "tri_worku", "compact"));
-								 diag_tri = false)
+    # adding triangle cubature
+    tensor_tri ? add_tri_orbits!(cub, tensor_cubature_tri(T, degree); diag_tri=false) :
+    add_tri_orbits!(cub,
+        get_cubature_tri(T, degree, joinpath(@__DIR__, "..", "data", "building_blocks", "tri_worku", "compact"));
+        diag_tri=false)
 
-	# adjusting the weights 
-	cub.orbit_weights .= 1e-6
-	
-	# optimizing
-	levenberg_marquardt!(cub, degree; tol = tol, max_iter = 3000, conv_check_freq = 300, hist = true, verbose = false)
+    # adjusting the weights 
+    cub.orbit_weights .= 1e-6
 
-	return cub
+    # optimizing
+    levenberg_marquardt!(cub, degree; tol=tol, max_iter=3000, conv_check_freq=300, hist=true, verbose=false)
+
+    return cub
 end
 
 """
@@ -518,57 +474,57 @@ cubatures on the square and line segment
 * `cub`: a symmmetric cubature of degree `degree` on the pyramid
 
 """
-function tensor_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM, full_tensor::Bool = false) where {T<:Number}
-	@assert (0 <= degree) "cubature degree must be non negative"
+function tensor_cubature_pyr(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM, full_tensor::Bool=false) where {T<:Number}
+    @assert (0 <= degree) "cubature degree must be non negative"
 
-	# cubature on line segment 
-	gauss_nodes, gauss_weights = legendre(type, Int(ceil((degree + 3) / 2)))
-	for i in eachindex(gauss_nodes)
-		gauss_nodes[i] = (gauss_nodes[i] + 1) / 2
-	end
+    # cubature on line segment 
+    gauss_nodes, gauss_weights = legendre(type, Int(ceil((degree + 3) / 2)))
+    for i in eachindex(gauss_nodes)
+        gauss_nodes[i] = (gauss_nodes[i] + 1) / 2
+    end
 
-	# cubature on the square 
-	sqr_cubature_folder_path = joinpath(@__DIR__, "..", "data", "building-blocks", "sqr", "compact")
-    full_tensor ? cub_sqr = tensor_cubature_sqr(type, degree, false; exp_trans_param = exp_trans_param) :
-                  cub_sqr = get_cubature_sqr(type, 2*(degree÷2)+1, sqr_cubature_folder_path, false; exp_trans_param = exp_trans_param)
-	
-	# initializing the cubature on the pyramid 
-	num_sym_orbits = length(gauss_nodes) .* cub_sqr.num_sym_orbits
-	cub = Pyramid{type}(; num_sym_orbits = num_sym_orbits, exp = exp, exp_trans_param = exp_trans_param)
-	
-	# updating the cubature 
-	# S1 
-	sym = 1
-	for i in eachindex(gauss_nodes)
-		for sym_orbit_sqr = 1:cub_sqr.num_sym_orbits[sym]
-			# parameters 
-			cub.params[i] = inverse_cartesian_param(exp, gauss_nodes[i]; exp_trans_param = exp_trans_param)
-			# weight 
-			cart_weight = gauss_weights[i] * cub_sqr.orbit_weights[sym_orbit_sqr] * (1 - gauss_nodes[i])^2
-			cub.orbit_weights[i] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
-		end
-	end
-	# S2-S4
-	for sym = 2:NUM_SYM_PYR
-		for i in eachindex(gauss_nodes)
-			for sym_orbit_sqr = 1:cub_sqr.num_sym_orbits[sym]
-				# pyramid cubature orbit info 
-				orbit = brief_orbit_info(cub, sym, (i-1)*cub_sqr.num_sym_orbits[sym] + sym_orbit_sqr)
-				first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, (i-1)*cub_sqr.num_sym_orbits[sym] + sym_orbit_sqr)
-				# square cubature orbit info 
-				orbit_sqr = brief_orbit_info(cub_sqr, sym, sym_orbit_sqr)
-				first_param_idx_sqr, last_param_idx_sqr, _, _ = orbit_info(cub_sqr, sym, sym_orbit_sqr)
-				# parameters 
-				cart_params = vcat(cub_sqr.params[first_param_idx_sqr:last_param_idx_sqr], [gauss_nodes[i]])
-				cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params, exp_trans_param = exp_trans_param)
-				# weight 
-				cart_weight = gauss_weights[i] * cub_sqr.orbit_weights[orbit_sqr] * (1 - gauss_nodes[i])^2
-				cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param = exp_trans_param)
-			end
-		end
-	end
+    # cubature on the square 
+    sqr_cubature_folder_path = joinpath(@__DIR__, "..", "data", "building_blocks", "sqr", "compact")
+    full_tensor ? cub_sqr = tensor_cubature_sqr(type, degree, false; exp_trans_param=exp_trans_param) :
+    cub_sqr = get_cubature_sqr(type, 2 * (degree ÷ 2) + 1, sqr_cubature_folder_path, false; exp_trans_param=exp_trans_param)
 
-	return cub
+    # initializing the cubature on the pyramid 
+    num_sym_orbits = length(gauss_nodes) .* cub_sqr.num_sym_orbits
+    cub = Pyramid{type}(; num_sym_orbits=num_sym_orbits, exp=exp, exp_trans_param=exp_trans_param)
+
+    # updating the cubature 
+    # S1 
+    sym = 1
+    for i in eachindex(gauss_nodes)
+        for sym_orbit_sqr = 1:cub_sqr.num_sym_orbits[sym]
+            # parameters 
+            cub.params[i] = inverse_cartesian_param(exp, gauss_nodes[i]; exp_trans_param=exp_trans_param)
+            # weight 
+            cart_weight = gauss_weights[i] * cub_sqr.orbit_weights[sym_orbit_sqr] * (1 - gauss_nodes[i])^2
+            cub.orbit_weights[i] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+        end
+    end
+    # S2-S4
+    for sym = 2:NUM_SYM_PYR
+        for i in eachindex(gauss_nodes)
+            for sym_orbit_sqr = 1:cub_sqr.num_sym_orbits[sym]
+                # pyramid cubature orbit info 
+                orbit = brief_orbit_info(cub, sym, (i - 1) * cub_sqr.num_sym_orbits[sym] + sym_orbit_sqr)
+                first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, (i - 1) * cub_sqr.num_sym_orbits[sym] + sym_orbit_sqr)
+                # square cubature orbit info 
+                orbit_sqr = brief_orbit_info(cub_sqr, sym, sym_orbit_sqr)
+                first_param_idx_sqr, last_param_idx_sqr, _, _ = orbit_info(cub_sqr, sym, sym_orbit_sqr)
+                # parameters 
+                cart_params = vcat(cub_sqr.params[first_param_idx_sqr:last_param_idx_sqr], [gauss_nodes[i]])
+                cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params, exp_trans_param=exp_trans_param)
+                # weight 
+                cart_weight = gauss_weights[i] * cub_sqr.orbit_weights[orbit_sqr] * (1 - gauss_nodes[i])^2
+                cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+            end
+        end
+    end
+
+    return cub
 end
 
 ######## Prism
@@ -586,19 +542,19 @@ returns the barycentric coordinates of map for triangle with vertices (-1,-1), (
 
 """
 function cart2bary(cart_node::Vector{T}) where {T<:Number}
-	@assert (length(cart_node) == 2) "node should have two cartesian coordinates (x, y)"
-	@assert (-1.0 <= cart_node[1] <= cart_node[2] <= 0.0) "coordinates must lie in {(x,y): -1 <= x <= y <= 0}" 
+    @assert (length(cart_node) == 2) "node should have two cartesian coordinates (x, y)"
+    @assert (-1.0 <= cart_node[1] <= cart_node[2] <= 0.0) "coordinates must lie in {(x,y): -1 <= x <= y <= 0}"
 
-	# transformation from {(x,y): -1 <= x <= y <= 0} to {(x,y): -1 <= x <= y <= -(x+1)/2}
-	cart_node_tri::Array{T} = (([2.0 0.0; -1.0 3.0] * cart_node) - [1.0, 1.0]) / 3
+    # transformation from {(x,y): -1 <= x <= y <= 0} to {(x,y): -1 <= x <= y <= -(x+1)/2}
+    cart_node_tri::Array{T} = (([2.0 0.0; -1.0 3.0] * cart_node) - [1.0, 1.0]) / 3
 
-	# transformation from barycentric to cartesian coordinates
-	bary2cart = T[-1 1 -1; -1 -1 1; 1 1 1]
+    # transformation from barycentric to cartesian coordinates
+    bary2cart = T[-1 1 -1; -1 -1 1; 1 1 1]
 
-	# calculating the barycentric coordinates
-	bary_node = bary2cart\[cart_node_tri[1], cart_node_tri[2], 1.0]
+    # calculating the barycentric coordinates
+    bary_node = bary2cart \ [cart_node_tri[1], cart_node_tri[2], 1.0]
 
-	return bary_node
+    return bary_node
 end
 
 """
@@ -615,71 +571,71 @@ orbits ∈ {(x,y): -1 <= x, y <= 0, x <= y} of a degree `degree` tensor cubature
 
 """
 function tensor_cubature_tri(type::Type{T}, degree::Int) where {T<:Number}
-	@assert (0 <= degree) "cubature degree must be non negative"
+    @assert (0 <= degree) "cubature degree must be non negative"
 
-	# cubature on the square 
-	cub_sqr = tensor_cubature_sqr(type, degree, false)
+    # cubature on the square 
+    cub_sqr = tensor_cubature_sqr(type, degree, false)
 
-	# initializing the cubature on the triangle 
-	cub_sqr.num_sym_orbits[1] == 0 ? centroid = false : centroid = true
-	numS21 = sum(cub_sqr.num_sym_orbits[2:3])
-	numS111 = cub_sqr.num_sym_orbits[4]
-	cub = SummationByParts.TriSymCub{type}(;vertices=false, centroid=centroid, numS21=numS21, numS111=numS111)
+    # initializing the cubature on the triangle 
+    cub_sqr.num_sym_orbits[1] == 0 ? centroid = false : centroid = true
+    numS21 = sum(cub_sqr.num_sym_orbits[2:3])
+    numS111 = cub_sqr.num_sym_orbits[4]
+    cub = SummationByParts.TriSymCub{type}(; vertices=false, centroid=centroid, numS21=numS21, numS111=numS111)
 
-	### updating the cubature on the triangle
-	## S1 
-	centroid ? cub.weights[end] = cub_sqr.orbit_weights[1] : nothing
-	## S21
-	# square's S2 orbits
-	sym = 2
-	for sym_orbit = 1:cub_sqr.num_sym_orbits[sym]
-		# square's orbit info
-		orbit = brief_orbit_info(cub_sqr, sym, sym_orbit)
-		first_param_idx, _, _, _ = orbit_info(cub_sqr, sym, sym_orbit)
-		# orbit's barycentric coordinates 
-		bary_node = cart2bary([-cub_sqr.params[first_param_idx], 0.0])
-		# setting orbit parameter on the triangle
-		cub.params[sym_orbit] =2*bary_node[1]
-		# setting orbit weight on the triangle 
-		cub.weights[sym_orbit] = cub_sqr.orbit_weights[orbit]
-	end
-	# square's S3 orbits
-	sym = 3
-	for sym_orbit = 1:cub_sqr.num_sym_orbits[sym]
-		# square's orbit info
-		orbit = brief_orbit_info(cub_sqr, sym, sym_orbit)
-		first_param_idx, _, _, _ = orbit_info(cub_sqr, sym, sym_orbit)
-		# orbit's barycentric coordinates 
-		bary_node = cart2bary([-cub_sqr.params[first_param_idx], -cub_sqr.params[first_param_idx]])
-		# setting orbit parameter on the triangle
-		cub.params[cub_sqr.num_sym_orbits[sym-1]+sym_orbit] = 2*bary_node[2]
-		# setting orbit weight on the triangle 
-		cub.weights[cub_sqr.num_sym_orbits[sym-1]+sym_orbit] = cub_sqr.orbit_weights[orbit]
-	end
-	## S111
-	for sym_orbit = 1:numS111
-		# square's orbit info
-		orbit = brief_orbit_info(cub_sqr, 4, sym_orbit)
-		first_param_idx, last_param_idx, _, _ = orbit_info(cub_sqr, 4, sym_orbit)
-		# orbit's barycentric coordinates 
-		bary_node = cart2bary([-cub_sqr.params[last_param_idx], -prod(cub_sqr.params[first_param_idx:last_param_idx])])
-		# setting orbit parameter on the triangle
-		cub.params[numS21+2sym_orbit-1:numS21+2sym_orbit] = 2*bary_node[1:2]
-		# setting orbit weight on the triangle 
-		cub.weights[numS21+sym_orbit] = cub_sqr.orbit_weights[orbit]
-	end
-	## making sure the sum of the weights equal the area of the triangle
+    ### updating the cubature on the triangle
+    ## S1 
+    centroid ? cub.weights[end] = cub_sqr.orbit_weights[1] : nothing
+    ## S21
+    # square's S2 orbits
+    sym = 2
+    for sym_orbit = 1:cub_sqr.num_sym_orbits[sym]
+        # square's orbit info
+        orbit = brief_orbit_info(cub_sqr, sym, sym_orbit)
+        first_param_idx, _, _, _ = orbit_info(cub_sqr, sym, sym_orbit)
+        # orbit's barycentric coordinates 
+        bary_node = cart2bary([-cub_sqr.params[first_param_idx], 0.0])
+        # setting orbit parameter on the triangle
+        cub.params[sym_orbit] = 2 * bary_node[1]
+        # setting orbit weight on the triangle 
+        cub.weights[sym_orbit] = cub_sqr.orbit_weights[orbit]
+    end
+    # square's S3 orbits
+    sym = 3
+    for sym_orbit = 1:cub_sqr.num_sym_orbits[sym]
+        # square's orbit info
+        orbit = brief_orbit_info(cub_sqr, sym, sym_orbit)
+        first_param_idx, _, _, _ = orbit_info(cub_sqr, sym, sym_orbit)
+        # orbit's barycentric coordinates 
+        bary_node = cart2bary([-cub_sqr.params[first_param_idx], -cub_sqr.params[first_param_idx]])
+        # setting orbit parameter on the triangle
+        cub.params[cub_sqr.num_sym_orbits[sym-1]+sym_orbit] = 2 * bary_node[2]
+        # setting orbit weight on the triangle 
+        cub.weights[cub_sqr.num_sym_orbits[sym-1]+sym_orbit] = cub_sqr.orbit_weights[orbit]
+    end
+    ## S111
+    for sym_orbit = 1:numS111
+        # square's orbit info
+        orbit = brief_orbit_info(cub_sqr, 4, sym_orbit)
+        first_param_idx, last_param_idx, _, _ = orbit_info(cub_sqr, 4, sym_orbit)
+        # orbit's barycentric coordinates 
+        bary_node = cart2bary([-cub_sqr.params[last_param_idx], -prod(cub_sqr.params[first_param_idx:last_param_idx])])
+        # setting orbit parameter on the triangle
+        cub.params[numS21+2sym_orbit-1:numS21+2sym_orbit] = 2 * bary_node[1:2]
+        # setting orbit weight on the triangle 
+        cub.weights[numS21+sym_orbit] = cub_sqr.orbit_weights[orbit]
+    end
+    ## making sure the sum of the weights equal the area of the triangle
     cub.weights *= 2.0 / sum(SummationByParts.SymCubatures.calcweights(cub))
 
-	try
-		mask_all = [i for i=1:cub.numweights+cub.numparams]
-		SummationByParts.Cubature.solvecubaturelma!(cub, degree, mask_all; hist=true, verbose=false, nu=1e3, maxiter=200)
-	catch e
-		println("construction of tensor cubature on the triangle failed with error $e")
-		nothing
-	end
+    try
+        mask_all = [i for i = 1:cub.numweights+cub.numparams]
+        SummationByParts.Cubature.solvecubaturelma!(cub, degree, mask_all; hist=true, verbose=false, nu=1e3, maxiter=200)
+    catch e
+        println("construction of tensor cubature on the triangle failed with error $e")
+        nothing
+    end
 
-	return cub
+    return cub
 end
 
 """
@@ -698,8 +654,8 @@ cubatures on the triangle and line segment
 * `cub`: a symmmetric cubature of degree `degree` on the prism
 
 """
-function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T = DEFAULT_EXP_TRANS_PARAM, full_tensor::Bool = false) where {T<:Number}
-	@assert (0 <= degree) "cubature degree must be non negative"
+function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM, full_tensor::Bool=false) where {T<:Number}
+    @assert (0 <= degree) "cubature degree must be non negative"
 
     # guass quadrature
     num_gauss_params = Int(ceil((degree - 1) / 4))
@@ -714,96 +670,96 @@ function tensor_cubature_pri(type::Type{T}, degree::Int, exp::Bool; exp_trans_pa
         cub_tri = tensor_cubature_tri(T, degree)
     else
         # getting a cubature from Dr Worku's results (not high precision)
-        folder_path = joinpath(@__DIR__, "..", "data", "building-blocks", "tri_worku", "compact") # path to folder containing cubature
+        folder_path = joinpath(@__DIR__, "..", "data", "building_blocks", "tri_worku", "compact") # path to folder containing cubature
         cub_tri = get_cubature_tri(type, degree, folder_path)
     end
-	cub_tri.params /= 2 # converting parameters to the standard barycentric
+    cub_tri.params /= 2 # converting parameters to the standard barycentric
 
-	# initializing cubature on the prism 
-	num_sym_orbits = zeros(Int, NUM_SYM_PRI)
-	num_sym_orbits[1:2:end] .= [Int(cub_tri.centroid), cub_tri.numS21, cub_tri.numS111]
-	num_sym_orbits[2:2:end] .= [Int(cub_tri.centroid), cub_tri.numS21, cub_tri.numS111] * num_gauss_params
-	cub = Prism{type}(; num_sym_orbits=num_sym_orbits, exp=exp, exp_trans_param=exp_trans_param)
+    # initializing cubature on the prism 
+    num_sym_orbits = zeros(Int, NUM_SYM_PRI)
+    num_sym_orbits[1:2:end] .= [Int(cub_tri.centroid), cub_tri.numS21, cub_tri.numS111]
+    num_sym_orbits[2:2:end] .= [Int(cub_tri.centroid), cub_tri.numS21, cub_tri.numS111] * num_gauss_params
+    cub = Prism{type}(; num_sym_orbits=num_sym_orbits, exp=exp, exp_trans_param=exp_trans_param)
 
-	# updating the cubature
-	# S1 
-	cub_tri.weights[end] == 0.0 ? cart_weight = 2machine_precision(type) : 
-								  cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[end]
-	cub_tri.centroid ? cub.orbit_weights[1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param) : 
-					   nothing
-	# S2 
-	if cub_tri.centroid
-		for i = 1:num_gauss_params
-			# weight 
-			cub_tri.weights[end] == 0.0 ? cart_weight = 2machine_precision(type) : 
-										  cart_weight = gauss_weights[num_gauss_params+i+1] * cub_tri.weights[end]
-			cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
-			# parameter 
-			cub.params[i] = inverse_cartesian_param(exp, gauss_params[num_gauss_params+i+1]; exp_trans_param=exp_trans_param)
-		end
-	end
-	# S3 
-	sym = 3
-	for i = 1:cub_tri.numS21 
-		# orbit info
-		orbit = brief_orbit_info(cub, sym, i)
-		first_param_idx, _, _, _ = orbit_info(cub, sym, i)
-		# weight 
-		cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[i]
-		cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
-		# parameter
-		cub.params[first_param_idx] = inverse_cartesian_param(exp, 2*cub_tri.params[i]; exp_trans_param=exp_trans_param)
-	end
-	# S4 
-	sym = 4
-	for i = 1:cub_tri.numS21 
-		for j = 1:num_gauss_params
-			# orbit info
-			sym_orbit = (i-1)*num_gauss_params + j
-			orbit = brief_orbit_info(cub, sym, sym_orbit)
-			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
-			# weight 
-			cart_weight = gauss_weights[num_gauss_params+j+1] * cub_tri.weights[i]
-			cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
-			# parameter
-			cart_params = type[2*cub_tri.params[i], gauss_params[num_gauss_params+j+1]]
-			cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
-		end
-	end
-	# S5 
-	sym = 5
-	for i = 1:cub_tri.numS111 
-		# orbit info
-		orbit = brief_orbit_info(cub, sym, i)
-		first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i)
-		# weight 
-		cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[cub_tri.numS21+i]
-		cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
-		# parameter
-		α, β = cub_tri.params[cub_tri.numS21+2i-1:cub_tri.numS21+2i]
-		α, β = sort(type[α, β, 1.0-α-β])[1:2]
-		cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, [3α, 2β]; exp_trans_param=exp_trans_param)
-	end
-	# S6 
-	sym = 6
-	for i = 1:cub_tri.numS111 
-		for j = 1:num_gauss_params
-			# orbit info
-			sym_orbit = (i-1)*num_gauss_params + j
-			orbit = brief_orbit_info(cub, sym, sym_orbit)
-			first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
-			# weight 
-			cart_weight = gauss_weights[num_gauss_params+j+1] * cub_tri.weights[cub_tri.numS21+i]
-			cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
-			# parameter
-			α, β = cub_tri.params[cub_tri.numS21+2i-1:cub_tri.numS21+2i]
-			α, β = sort(type[α, β, 1.0-α-β])[1:2]
-			cart_params = type[3α, 2β, gauss_params[num_gauss_params+j+1]]
-			cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
-		end
-	end
+    # updating the cubature
+    # S1 
+    cub_tri.weights[end] == 0.0 ? cart_weight = 2 * MARGIN * machine_precision(type) :
+    cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[end]
+    cub_tri.centroid ? cub.orbit_weights[1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param) :
+    nothing
+    # S2 
+    if cub_tri.centroid
+        for i = 1:num_gauss_params
+            # weight 
+            cub_tri.weights[end] == 0.0 ? cart_weight = 2 * MARGIN * machine_precision(type) :
+            cart_weight = gauss_weights[num_gauss_params+i+1] * cub_tri.weights[end]
+            cub.orbit_weights[i+1] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+            # parameter 
+            cub.params[i] = inverse_cartesian_param(exp, gauss_params[num_gauss_params+i+1]; exp_trans_param=exp_trans_param)
+        end
+    end
+    # S3 
+    sym = 3
+    for i = 1:cub_tri.numS21
+        # orbit info
+        orbit = brief_orbit_info(cub, sym, i)
+        first_param_idx, _, _, _ = orbit_info(cub, sym, i)
+        # weight 
+        cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[i]
+        cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+        # parameter
+        cub.params[first_param_idx] = inverse_cartesian_param(exp, 2 * cub_tri.params[i]; exp_trans_param=exp_trans_param)
+    end
+    # S4 
+    sym = 4
+    for i = 1:cub_tri.numS21
+        for j = 1:num_gauss_params
+            # orbit info
+            sym_orbit = (i - 1) * num_gauss_params + j
+            orbit = brief_orbit_info(cub, sym, sym_orbit)
+            first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+            # weight 
+            cart_weight = gauss_weights[num_gauss_params+j+1] * cub_tri.weights[i]
+            cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+            # parameter
+            cart_params = type[2*cub_tri.params[i], gauss_params[num_gauss_params+j+1]]
+            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
+        end
+    end
+    # S5 
+    sym = 5
+    for i = 1:cub_tri.numS111
+        # orbit info
+        orbit = brief_orbit_info(cub, sym, i)
+        first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, i)
+        # weight 
+        cart_weight = gauss_weights[num_gauss_params+1] * cub_tri.weights[cub_tri.numS21+i]
+        cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+        # parameter
+        α, β = cub_tri.params[cub_tri.numS21+2i-1:cub_tri.numS21+2i]
+        α, β = sort(type[α, β, 1.0-α-β])[1:2]
+        cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, [3α, 2β]; exp_trans_param=exp_trans_param)
+    end
+    # S6 
+    sym = 6
+    for i = 1:cub_tri.numS111
+        for j = 1:num_gauss_params
+            # orbit info
+            sym_orbit = (i - 1) * num_gauss_params + j
+            orbit = brief_orbit_info(cub, sym, sym_orbit)
+            first_param_idx, last_param_idx, _, _ = orbit_info(cub, sym, sym_orbit)
+            # weight 
+            cart_weight = gauss_weights[num_gauss_params+j+1] * cub_tri.weights[cub_tri.numS21+i]
+            cub.orbit_weights[orbit] = inverse_cartesian_weight(exp, cart_weight; exp_trans_param=exp_trans_param)
+            # parameter
+            α, β = cub_tri.params[cub_tri.numS21+2i-1:cub_tri.numS21+2i]
+            α, β = sort(type[α, β, 1.0-α-β])[1:2]
+            cart_params = type[3α, 2β, gauss_params[num_gauss_params+j+1]]
+            cub.params[first_param_idx:last_param_idx] .= inverse_cartesian_param.(exp, cart_params; exp_trans_param=exp_trans_param)
+        end
+    end
 
-	return cub
+    return cub
 end
 
 end

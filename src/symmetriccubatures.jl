@@ -1,7 +1,8 @@
 module SymmetricCubatures
 
-export SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, calc_jacobian, 
-       set_parameters!, set_weights!, orbit_info, brief_orbit_info, DEFAULT_EXP_TRANS_PARAM, machine_precision
+export SymmetricCubature, Square, Cube, Pyramid, Prism, calc_nodes, calc_weights, calc_jacobian,
+    set_parameters!, set_weights!, orbit_info, brief_orbit_info, DEFAULT_EXP_TRANS_PARAM, machine_precision,
+    MARGIN
 using Base.Threads
 
 ########## Cubature Structures
@@ -42,19 +43,19 @@ This structure is used to define symmetric cubatures on the square: {(x,y): -1<=
 * `exp`: indicates whether exponential parameterization is used instead of cartesian 
 * `exp_trans_param`: quantifies the steepness of the exponential to cartesian parameter transformation
 
-""" 
+"""
 mutable struct Square{T} <: SymmetricCubature{T}
-	num_orbits::Int 
+    num_orbits::Int
     num_sym_orbits::Array{Int,1}
-	num_nodes::Int
+    num_nodes::Int
     num_params::Int
-	params::Array{T, 1}
-	orbit_weights::Array{T, 1}
+    params::Array{T,1}
+    orbit_weights::Array{T,1}
     exp::Bool
     exp_trans_param::T
 
-	function Square{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_SQR), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
-		@assert (length(num_sym_orbits) == NUM_SYM_SQR) "num_sym_orbits must have $NUM_SYM_SQR entries"
+    function Square{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_SQR), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
+        @assert (length(num_sym_orbits) == NUM_SYM_SQR) "num_sym_orbits must have $NUM_SYM_SQR entries"
         for sym = 1:NUM_SYM_SQR
             @assert (0 <= num_sym_orbits[sym]) "each entry of num_sym_orbits must be non-negative"
         end
@@ -72,7 +73,7 @@ mutable struct Square{T} <: SymmetricCubature{T}
 
         # creating the structure
         new{T}(num_orbits, num_sym_orbits, num_nodes, num_params, params, orbit_weights, exp, exp_trans_param)
-	end
+    end
 end
 
 ##### Cube
@@ -99,19 +100,19 @@ This structure is used to define symmetric cubatures on the cube: {(x,y,z): -1<=
 * `exp`: indicates whether exponential parameterization is used instead of cartesian 
 * `exp_trans_param`: quantifies the steepness of the exponential to cartesian parameter transformation
 
-""" 
+"""
 mutable struct Cube{T} <: SymmetricCubature{T}
-	num_orbits::Int 
+    num_orbits::Int
     num_sym_orbits::Array{Int,1}
-	num_nodes::Int
+    num_nodes::Int
     num_params::Int
-	params::Array{T, 1}
-	orbit_weights::Array{T, 1}
+    params::Array{T,1}
+    orbit_weights::Array{T,1}
     exp::Bool
     exp_trans_param::T
 
-	function Cube{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_CUBE), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
-		@assert (length(num_sym_orbits) == NUM_SYM_CUBE) "num_sym_orbits must have $NUM_SYM_CUBE entries"
+    function Cube{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_CUBE), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
+        @assert (length(num_sym_orbits) == NUM_SYM_CUBE) "num_sym_orbits must have $NUM_SYM_CUBE entries"
         for sym = 1:NUM_SYM_CUBE
             @assert (0 <= num_sym_orbits[sym]) "each entry of num_sym_orbits must be non-negative"
         end
@@ -129,7 +130,7 @@ mutable struct Cube{T} <: SymmetricCubature{T}
 
         # creating the structure
         new{T}(num_orbits, num_sym_orbits, num_nodes, num_params, params, orbit_weights, exp, exp_trans_param)
-	end
+    end
 end
 
 ##### Pyramid
@@ -156,19 +157,19 @@ This structure is used to define symmetric cubatures on the pyramid: {(x,y,z): -
 * `exp`: indicates whether exponential parameterization is used instead of cartesian 
 * `exp_trans_param`: quantifies the steepness of the exponential to cartesian parameter transformation
 
-""" 
+"""
 mutable struct Pyramid{T} <: SymmetricCubature{T}
-	num_orbits::Int 
+    num_orbits::Int
     num_sym_orbits::Array{Int,1}
-	num_nodes::Int
+    num_nodes::Int
     num_params::Int
-	params::Array{T, 1}
-	orbit_weights::Array{T, 1}
+    params::Array{T,1}
+    orbit_weights::Array{T,1}
     exp::Bool
     exp_trans_param::T
 
-	function Pyramid{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_PYR), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
-		@assert (length(num_sym_orbits) == NUM_SYM_PYR) "num_sym_orbits must have $NUM_SYM_PYR entries"
+    function Pyramid{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_PYR), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
+        @assert (length(num_sym_orbits) == NUM_SYM_PYR) "num_sym_orbits must have $NUM_SYM_PYR entries"
         for sym = 1:NUM_SYM_PYR
             @assert (0 <= num_sym_orbits[sym]) "each entry of num_sym_orbits must be non-negative"
         end
@@ -185,7 +186,7 @@ mutable struct Pyramid{T} <: SymmetricCubature{T}
 
         # creating the structure
         new{T}(num_orbits, num_sym_orbits, num_nodes, num_params, params, orbit_weights, exp, exp_trans_param)
-	end
+    end
 end
 
 ##### Prism
@@ -212,19 +213,19 @@ This structure is used to define symmetric cubatures on the prism: {(x,y,z): -1<
 * `exp`: indicates whether exponential parameterization is used instead of cartesian 
 * `exp_trans_param`: quantifies the steepness of the exponential to cartesian parameter transformation
 
-""" 
+"""
 mutable struct Prism{T} <: SymmetricCubature{T}
-	num_orbits::Int 
+    num_orbits::Int
     num_sym_orbits::Array{Int,1}
-	num_nodes::Int
+    num_nodes::Int
     num_params::Int
-	params::Array{T, 1}
-	orbit_weights::Array{T, 1}
+    params::Array{T,1}
+    orbit_weights::Array{T,1}
     exp::Bool
     exp_trans_param::T
 
-	function Prism{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_PRI), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
-		@assert (length(num_sym_orbits) == NUM_SYM_PRI) "num_sym_orbits must have $NUM_SYM_PRI entries"
+    function Prism{T}(; num_sym_orbits::Array{Int,1}=zeros(Int, NUM_SYM_PRI), exp::Bool=false, exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T}
+        @assert (length(num_sym_orbits) == NUM_SYM_PRI) "num_sym_orbits must have $NUM_SYM_PRI entries"
         for sym = 1:NUM_SYM_PRI
             @assert (0 <= num_sym_orbits[sym]) "each entry of num_sym_orbits must be non-negative"
         end
@@ -242,7 +243,7 @@ mutable struct Prism{T} <: SymmetricCubature{T}
 
         # creating the structure
         new{T}(num_orbits, num_sym_orbits, num_nodes, num_params, params, orbit_weights, exp, exp_trans_param)
-	end
+    end
 end
 
 ########## Nodes Calculations 
@@ -256,10 +257,10 @@ sets the parameters of a symmetric cubature to `params`
 * `params`: an array of parameters 
 
 """
-function set_parameters!(cub::SymmetricCubature{T}, params::Array{T, 1}) where {T}
+function set_parameters!(cub::SymmetricCubature{T}, params::Array{T,1}) where {T}
     @assert (length(params) == cub.num_params) "length of argument parameters must match number of cubature parameters"
 
-	cub.params = vec(params)
+    cub.params = vec(params)
 end
 
 ##### Parameterization Transformations
@@ -281,6 +282,9 @@ returns the machine precision of the parameter type
 function machine_precision(type::Type{T}) where {T<:Number}
     return eps(typeof(real(zero(type))))
 end
+
+# indicates the margin (how far from the boundary we are staying in machine precision)
+const MARGIN::Int = 1e8
 
 """
 ### SymmetricCubatures.cartesian_param{T}
@@ -304,15 +308,15 @@ function cartesian_param(exp::Bool, param::T; exp_trans_param::T=DEFAULT_EXP_TRA
     cart_param::T = 0.0
 
     # the input parameter is exponential
-    if exp 
+    if exp
         # exponential parameter is mapped to [machine_precision, 1-machine_precision]
-        cart_param = ((1 - 2*machine_precision(T)) / (1 + ℯ^(-exp_trans_param * param))) + machine_precision(T)
-    # the input parameter is cartesian
+        cart_param = ((T(1) - T(2 * MARGIN) * machine_precision(T)) / (T(1) + ℯ^(-exp_trans_param * param))) + MARGIN * machine_precision(T)
+        # the input parameter is cartesian
     else
         @assert (0.0 < param < 1.0) "cartesian parameters ($param) of nodes must be strictly between 0 and 1"
         cart_param = param
     end
-    
+
     return cart_param
 end
 
@@ -336,17 +340,17 @@ cartesian_weight, inverse_cartesian_weight, and diff_cartesian_weight must have 
 function inverse_cartesian_param(exp::Bool, param::T; exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
     @assert (0 < exp_trans_param) "exponential transformation's parameter must be strictly positive"
     inverse_param::T = 0.0
-    
+
     # the inverse parameter is exponential 
     if exp
         # exponential parameter is mapped to [machine_precision, 1-machine_precision]
-        inverse_param = log((param - machine_precision(T)) / (1 - param - machine_precision(T))) / exp_trans_param
-    # the inverse parameter is cartesian
+        inverse_param = log((param - T(MARGIN) * machine_precision(T)) / (T(1) - param - T(MARGIN) * machine_precision(T))) / exp_trans_param
+        # the inverse parameter is cartesian
     else
         @assert (0.0 < param < 1.0) "cartesian parameters ($param) of nodes must be strictly between 0 and 1"
         inverse_param = param
     end
-    
+
     return inverse_param
 end
 
@@ -371,12 +375,12 @@ argument; they have the same value by default
 function diff_cartesian_param(exp::Bool, param::T; exp_trans_param::T=DEFAULT_EXP_TRANS_PARAM) where {T<:Number}
     @assert (0 < exp_trans_param) "exponential transformation's parameter must be strictly positive"
     diff_param::T = 0.0
-    
+
     # cartesian_param goes from exponential to cartesian 
     if exp
         # exponential parameter is mapped to [machine_precision, 1-machine_precision]
-        diff_param = exp_trans_param * (1 - 2*machine_precision(T)) * (ℯ^(-exp_trans_param * param)) / ((1 + ℯ^(-exp_trans_param * param))^2)
-    # cartesian_param goes from cartesian to cartesian: identity
+        diff_param = exp_trans_param * (T(1) - T(2 * MARGIN) * machine_precision(T)) * (ℯ^(-exp_trans_param * param)) / ((T(1) + ℯ^(-exp_trans_param * param))^2)
+        # cartesian_param goes from cartesian to cartesian: identity
     else
         @assert (0.0 < param < 1.0) "cartesian parameters ($param) of nodes must be strictly between 0 and 1"
         diff_param = 1.0
@@ -401,7 +405,7 @@ returns the global index of an orbit given its symmetry group and local index, a
 """
 function brief_orbit_info(cub::SymmetricCubature{T}, orbit::Int) where {T}
     @assert (1 <= orbit <= sum(cub.num_sym_orbits)) "orbit index is out of range"
-    
+
     for sym in eachindex(cub.num_sym_orbits)
         if orbit <= sum(cub.num_sym_orbits[1:sym])
             sym_orbit::Int = orbit - sum(cub.num_sym_orbits[1:sym-1])
@@ -413,7 +417,7 @@ end
 function brief_orbit_info(cub::SymmetricCubature{T}, sym::Int, sym_orbit::Int) where {T}
     @assert (1 <= sym <= length(cub.num_sym_orbits))
     @assert (1 <= sym_orbit <= cub.num_sym_orbits[sym]) "local orbit index is out of range"
-    
+
     orbit::Int = sum(cub.num_sym_orbits[1:sym-1]) + sym_orbit
     return orbit
 end
@@ -437,9 +441,9 @@ function orbit_info(cub::SymmetricCubature{T}, sym::Int, sym_orbit::Int) where {
 
     ## initializing cubature info to the square's
     # number of nodes associated with an orbit in each symmetry group
-    num_sym_orbit_nodes::Vector{Int} = NUM_SYM_ORBIT_NODES_SQR 
+    num_sym_orbit_nodes::Vector{Int} = NUM_SYM_ORBIT_NODES_SQR
     # number of parameters associated with an orbit in each symmetry group
-    num_sym_params::Vector{Int} = NUM_SYM_PARAMS_SQR 
+    num_sym_params::Vector{Int} = NUM_SYM_PARAMS_SQR
 
     ## updating cubature info to the appropriate type's
     if typeof(cub) == Pyramid{T}
@@ -454,7 +458,7 @@ function orbit_info(cub::SymmetricCubature{T}, sym::Int, sym_orbit::Int) where {
     else
         @assert (typeof(cub) == Square{T}) "the cubature is not one of the supported types"
     end
-    
+
     ## getting orbit's parameter and node info 
     # first and last parameter indices 
     last_param_idx = sum(num_sym_params[1:sym-1] .* cub.num_sym_orbits[1:sym-1]) + (num_sym_params[sym] * sym_orbit)
@@ -500,7 +504,7 @@ function calc_nodes(cub::Square{T}) where {T}
     ## updating nodes 
     # S1: no action required
     # S2 
-    sym = 2 
+    sym = 2
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -512,7 +516,7 @@ function calc_nodes(cub::Square{T}) where {T}
         nodes[2, first_node_idx:last_node_idx] .= circshift(x_coords, 1) # y coordinates
     end
     # S3 
-    sym = 3 
+    sym = 3
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, _, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -524,7 +528,7 @@ function calc_nodes(cub::Square{T}) where {T}
         nodes[2, first_node_idx:last_node_idx] .= circshift(x_coords, 1) # y coordinates
     end
     # S4 
-    sym = 4 
+    sym = 4
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -557,7 +561,7 @@ function calc_nodes(cub::Cube{T}) where {T}
         # updating orbit nodes 
         x_coords = T[α, -α, 0, 0, 0, 0]
         for n = 1:3 # n = 1,2,3 -> x,y,z 
-            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 2*(n-1))
+            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 2 * (n - 1))
         end
     end
     # S3
@@ -583,7 +587,7 @@ function calc_nodes(cub::Cube{T}) where {T}
         # updating orbit nodes 
         x_coords = T[0, 0, 0, 0, α, -α, -α, α, α, α, -α, -α]
         for n = 1:3 # n = 1,2,3 -> x,y,z 
-            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 4*(n-1))
+            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 4 * (n - 1))
         end
     end
     # S5
@@ -596,7 +600,7 @@ function calc_nodes(cub::Cube{T}) where {T}
         # updating orbit nodes
         x_coords = T[0, 0, 0, 0, 0, 0, 0, 0, α*β, -α*β, -β, -β, -α*β, α*β, β, β, β, β, α*β, -α*β, -β, -β, -α*β, α*β]
         for n = 1:3 # n = 1,2,3 -> x,y,z 
-            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 8*(n-1))
+            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 8 * (n - 1))
         end
     end
     # S6
@@ -609,7 +613,7 @@ function calc_nodes(cub::Cube{T}) where {T}
         # updating orbit nodes
         x_coords = T[β, β, β, β, -β, -β, -β, -β, α, -α, -α, α, α, -α, -α, α, α, α, -α, -α, α, α, -α, -α]
         for n = 1:3 # n = 1,2,3 -> x,y,z 
-            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 8*(n-1))
+            nodes[n, first_node_idx:last_node_idx] .= circshift(x_coords, 8 * (n - 1))
         end
     end
     # S7
@@ -624,12 +628,12 @@ function calc_nodes(cub::Cube{T}) where {T}
         for i = 1:2 # i = 1, 2 -> first 24 nodes, last 24 nodes
             i == 2 ? x_coords[1:8] *= -1 : nothing
             for n = 1:3 # n = 1,2,3 -> x,y,z 
-                nodes[n, first_node_idx+24*(i-1):last_node_idx+24*(i-2)] .= circshift(x_coords, 8*(n-1))
+                nodes[n, first_node_idx+24*(i-1):last_node_idx+24*(i-2)] .= circshift(x_coords, 8 * (n - 1))
             end
         end
     end
 
-    return nodes 
+    return nodes
 end
 
 function calc_nodes(cub::Pyramid{T}) where {T}
@@ -650,7 +654,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
         nodes[3, first_node_idx:last_node_idx] .= 2γ - 1 # z cooridnates
     end
     # S2 
-    sym = 2 
+    sym = 2
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -663,7 +667,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
         nodes[3, first_node_idx:last_node_idx] .= 2γ - 1 # z cooridnates
     end
     # S3 
-    sym = 3 
+    sym = 3
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -676,7 +680,7 @@ function calc_nodes(cub::Pyramid{T}) where {T}
         nodes[3, first_node_idx:last_node_idx] .= 2γ - 1 # z cooridnates
     end
     # S4 
-    sym = 4 
+    sym = 4
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -702,9 +706,9 @@ function calc_nodes(cub::Prism{T}) where {T}
     # transformation from barycentric to cartesian coordinates 
     bary2cart = T[-1 1 -1; -1 -1 1]
     # S1
-	if cub.num_sym_orbits[1] == 1
-		nodes[1:2,1] .= -1/3
-	end
+    if cub.num_sym_orbits[1] == 1
+        nodes[1:2, 1] .= -T(1) / T(3)
+    end
     # S2
     @threads for sym_orbit = 1:cub.num_sym_orbits[2]
         # getting orbit's parameter and node index info
@@ -712,7 +716,7 @@ function calc_nodes(cub::Prism{T}) where {T}
         # getting cartesian/barycentric parameters
         γ = cartesian_param(cub.exp, cub.params[first_param_idx]; exp_trans_param=cub.exp_trans_param)
         # updating orbit nodes
-		nodes[1:2, first_node_idx:last_node_idx] .= -1/3 # x,y coordinate
+        nodes[1:2, first_node_idx:last_node_idx] .= -T(1) / T(3) # x,y coordinate
         nodes[3, first_node_idx] = γ # z coordinate
         nodes[3, last_node_idx] = -γ # z coordinate
     end
@@ -724,12 +728,12 @@ function calc_nodes(cub::Prism{T}) where {T}
         # getting cartesian/barycentric parameters
         params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         α = params[1]
-        bary_coords = T[ α/2   α/2  (1-α); 
-                         α/2  (1-α)  α/2; 
-                        (1-α)  α/2   α/2]
+        bary_coords = T[α/2 α/2 (1-α);
+            α/2 (1-α) α/2;
+            (1-α) α/2 α/2]
         # updating orbit nodes
         nodes[1:2, first_node_idx:first_node_idx+2] .= bary2cart * bary_coords # x, y coordinates
-        if sym == 4 
+        if sym == 4
             nodes[1:2, last_node_idx-2:last_node_idx] .= bary2cart * bary_coords # x, y coordinates
             γ = params[end]
             nodes[3, first_node_idx:last_node_idx] .= T[γ, γ, γ, -γ, -γ, -γ] # z coordinates
@@ -743,12 +747,12 @@ function calc_nodes(cub::Prism{T}) where {T}
         # getting cartesian/barycentric parameters
         params = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         α, β = params[1:2]
-        bary_coords = T[    α/3             β/2             β/2             α/3        (1-(α/3)-(β/2)) (1-(α/3)-(β/2)); 
-                            β/2             α/3        (1-(α/3)-(β/2)) (1-(α/3)-(β/2))      α/3             β/2; 
-                       (1-(α/3)-(β/2)) (1-(α/3)-(β/2))      α/3             β/2             β/2             α/3]
+        bary_coords = T[α/3 β/2 β/2 α/3 (1-(α/3)-(β/2)) (1-(α/3)-(β/2));
+            β/2 α/3 (1-(α/3)-(β/2)) (1-(α/3)-(β/2)) α/3 β/2;
+            (1-(α/3)-(β/2)) (1-(α/3)-(β/2)) α/3 β/2 β/2 α/3]
         # updating orbit nodes
         nodes[1:2, first_node_idx:first_node_idx+5] .= bary2cart * bary_coords # x, y coordinates
-        if sym == 6 
+        if sym == 6
             nodes[1:2, last_node_idx-5:last_node_idx] .= bary2cart * bary_coords # x, y coordinates
             γ = params[end]
             nodes[3, first_node_idx:last_node_idx] .= T[γ, γ, γ, γ, γ, γ, -γ, -γ, -γ, -γ, -γ, -γ] # z coordinates
@@ -789,7 +793,7 @@ function calc_jacobian_nodes(cub::Square{T}) where {T}
         x_rows = first_node_idx:last_node_idx
         jacobian[x_rows, first_param_idx:last_param_idx] .= jac_x
         # y coordinate jacobian 
-        jacobian[x_rows .+ cub.num_nodes, first_param_idx:last_param_idx] .= circshift(jac_x, 1)
+        jacobian[x_rows.+cub.num_nodes, first_param_idx:last_param_idx] .= circshift(jac_x, 1)
     end
     # S3 
     sym = 3
@@ -803,7 +807,7 @@ function calc_jacobian_nodes(cub::Square{T}) where {T}
         x_rows = first_node_idx:last_node_idx
         jacobian[x_rows, first_param_idx:last_param_idx] .= jac_x
         # y coordinate jacobian 
-        jacobian[x_rows .+ cub.num_nodes, first_param_idx:last_param_idx] .= circshift(jac_x, 1)
+        jacobian[x_rows.+cub.num_nodes, first_param_idx:last_param_idx] .= circshift(jac_x, 1)
     end
     # S4
     sym = 4
@@ -818,7 +822,7 @@ function calc_jacobian_nodes(cub::Square{T}) where {T}
         x_rows = first_node_idx:last_node_idx
         jacobian[x_rows, first_param_idx:last_param_idx] .= jac_x
         # y coordinate jacobian 
-        jacobian[x_rows .+ cub.num_nodes, first_param_idx:last_param_idx] .= circshift(jac_x, 2)
+        jacobian[x_rows.+cub.num_nodes, first_param_idx:last_param_idx] .= circshift(jac_x, 2)
     end
 
     return jacobian
@@ -833,7 +837,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
     ## updating the jacobian 
     # S1: no action required
     # S2 
-    sym = 2 
+    sym = 2
     @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
@@ -844,7 +848,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
         for n = 1:3
             # n = 1,2,3 -> x,y,z 
             rows = cub.num_nodes*(n-1)+first_node_idx:cub.num_nodes*(n-1)+last_node_idx
-            jacobian[rows, first_param_idx:last_param_idx] .= circshift(dxdα, 2*(n-1))
+            jacobian[rows, first_param_idx:last_param_idx] .= circshift(dxdα, 2 * (n - 1))
         end
     end
     # S3 
@@ -872,7 +876,7 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
         for n = 1:3
             # n = 1,2,3 -> x,y,z 
             rows = cub.num_nodes*(n-1)+first_node_idx:cub.num_nodes*(n-1)+last_node_idx
-            jacobian[rows, first_param_idx:last_param_idx] .= circshift(dxdα, 4*(n-1))
+            jacobian[rows, first_param_idx:last_param_idx] .= circshift(dxdα, 4 * (n - 1))
         end
     end
     # S5 
@@ -885,21 +889,21 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
         dα, dβ = diff_cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         # updating jacobian for orbit nodes 
         dxdα = T[0, 0, 0, 0, 0, 0, 0, 0, dα*β, -dα*β, 0, 0, -dα*β, dα*β, 0, 0, 0, 0, dα*β, -dα*β, 0, 0, -dα*β, dα*β]
-        dxdβ = T[0, 0, 0, 0, 0, 0, 0, 0, α*dβ, -α*dβ, -dβ, -dβ, -α*β, α*β, dβ, dβ, dβ, dβ, α*dβ, -α*dβ, -dβ, -dβ, -α*dβ, α*dβ]
+        dxdβ = T[0, 0, 0, 0, 0, 0, 0, 0, α*dβ, -α*dβ, -dβ, -dβ, -α*dβ, α*dβ, dβ, dβ, dβ, dβ, α*dβ, -α*dβ, -dβ, -dβ, -α*dβ, α*dβ]
         for n = 1:3
             # n = 1,2,3 -> x,y,z 
             rows = cub.num_nodes*(n-1)+first_node_idx:cub.num_nodes*(n-1)+last_node_idx
-            jacobian[rows, first_param_idx] .= circshift(dxdα, 8*(n-1)) # first parameter
-            jacobian[rows, last_param_idx] .= circshift(dxdβ, 8*(n-1)) # second parameter
+            jacobian[rows, first_param_idx] .= circshift(dxdα, 8 * (n - 1)) # first parameter
+            jacobian[rows, last_param_idx] .= circshift(dxdβ, 8 * (n - 1)) # second parameter
         end
     end
     # S6 
     sym = 6
-   @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
+    @threads for sym_orbit = 1:cub.num_sym_orbits[sym]
         # getting orbit's parameter and node index info
         first_param_idx, last_param_idx, first_node_idx, last_node_idx = orbit_info(cub, sym, sym_orbit)
         # getting cartesian parameter
-        α, β = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
+        # α, β = cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         dα, dβ = diff_cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         # updating jacobian for orbit nodes 
         dxdα = T[0, 0, 0, 0, 0, 0, 0, 0, dα, -dα, -dα, dα, dα, -dα, -dα, dα, dα, dα, -dα, -dα, dα, dα, -dα, -dα]
@@ -907,8 +911,8 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
         for n = 1:3
             # n = 1,2,3 -> x,y,z 
             rows = cub.num_nodes*(n-1)+first_node_idx:cub.num_nodes*(n-1)+last_node_idx
-            jacobian[rows, first_param_idx] .= circshift(dxdα, 8*(n-1)) # first parameter
-            jacobian[rows, last_param_idx] .= circshift(dxdβ, 8*(n-1)) # second parameter
+            jacobian[rows, first_param_idx] .= circshift(dxdα, 8 * (n - 1)) # first parameter
+            jacobian[rows, last_param_idx] .= circshift(dxdβ, 8 * (n - 1)) # second parameter
         end
     end
     # S7 
@@ -927,9 +931,9 @@ function calc_jacobian_nodes(cub::Cube{T}) where {T}
             i == 2 ? dxdγ[1:8] *= -1 : nothing
             for n = 1:3 # n = 1,2,3 -> x,y,z 
                 rows = cub.num_nodes*(n-1)+first_node_idx+24*(i-1):cub.num_nodes*(n-1)+last_node_idx+24*(i-2)
-                jacobian[rows, first_param_idx] .= circshift(dxdα, 8*(n-1)) # first parameter
-                jacobian[rows, first_param_idx+1] .= circshift(dxdβ, 8*(n-1)) # second parameter
-                jacobian[rows, last_param_idx] .= circshift(dxdγ, 8*(n-1)) # third parameter
+                jacobian[rows, first_param_idx] .= circshift(dxdα, 8 * (n - 1)) # first parameter: α
+                jacobian[rows, first_param_idx+1] .= circshift(dxdβ, 8 * (n - 1)) # second parameter: β
+                jacobian[rows, last_param_idx] .= circshift(dxdγ, 8 * (n - 1)) # third parameter: γ
             end
         end
     end
@@ -1049,14 +1053,14 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         # getting cartesian/barycentric parameters
         diff_params = diff_cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         dα = diff_params[1]
-        diff_bary_coords = T[dα/2 dα/2 -dα; 
-                             dα/2 -dα  dα/2; 
-                             -dα  dα/2 dα/2]
+        diff_bary_coords = T[dα/2 dα/2 -dα;
+            dα/2 -dα dα/2;
+            -dα dα/2 dα/2]
         diff_cart_coords = bary2cart * diff_bary_coords
         # updating jacobian of orbit nodes
         jacobian[first_node_idx:first_node_idx+2, first_param_idx] .= diff_cart_coords[1, :] # x coordinates
         jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+first_node_idx+2, first_param_idx] .= diff_cart_coords[2, :] # y coordinates
-        if sym == 4 
+        if sym == 4
             jacobian[last_node_idx-2:last_node_idx, first_param_idx] .= diff_cart_coords[1, :] # x coordinates
             jacobian[cub.num_nodes+last_node_idx-2:cub.num_nodes+last_node_idx, first_param_idx] .= diff_cart_coords[2, :] # y coordinates
             dγ = diff_params[end]
@@ -1073,12 +1077,12 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         diff_params = diff_cartesian_param.(cub.exp, cub.params[first_param_idx:last_param_idx]; exp_trans_param=cub.exp_trans_param)
         # α, β = params[1:2]
         dα, dβ = diff_params[1:2]
-        diff_bary_coords_dα = T[ dα/3    0     0   dα/3 -dα/3 -dα/3; 
-                                   0   dα/3 -dα/3 -dα/3  dα/3    0;
-                                -dα/3 -dα/3  dα/3    0     0   dα/3]
-        diff_bary_coords_dβ = T[    0   dβ/2  dβ/2    0  -dβ/2 -dβ/2; 
-                                  dβ/2    0  -dβ/2 -dβ/2    0   dβ/2; 
-                                 -dβ/2 -dβ/2    0   dβ/2  dβ/2    0]
+        diff_bary_coords_dα = T[dα/3 0 0 dα/3 -dα/3 -dα/3;
+            0 dα/3 -dα/3 -dα/3 dα/3 0;
+            -dα/3 -dα/3 dα/3 0 0 dα/3]
+        diff_bary_coords_dβ = T[0 dβ/2 dβ/2 0 -dβ/2 -dβ/2;
+            dβ/2 0 -dβ/2 -dβ/2 0 dβ/2;
+            -dβ/2 -dβ/2 0 dβ/2 dβ/2 0]
         diff_cart_coords_dα = bary2cart * diff_bary_coords_dα
         diff_cart_coords_dβ = bary2cart * diff_bary_coords_dβ
         # updating jacobian of orbit nodes
@@ -1088,7 +1092,7 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
         # y coordinates
         jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+first_node_idx+5, first_param_idx] .= diff_cart_coords_dα[2, :] # parameter α
         jacobian[cub.num_nodes+first_node_idx:cub.num_nodes+first_node_idx+5, first_param_idx+1] .= diff_cart_coords_dβ[2, :] # parameter β
-        if sym == 6 
+        if sym == 6
             # x coordinates
             jacobian[last_node_idx-5:last_node_idx, first_param_idx] .= diff_cart_coords_dα[1, :] # parameter α
             jacobian[last_node_idx-5:last_node_idx, first_param_idx+1] .= diff_cart_coords_dβ[1, :] # parameter β
@@ -1097,11 +1101,11 @@ function calc_jacobian_nodes(cub::Prism{T}) where {T}
             jacobian[cub.num_nodes+last_node_idx-5:cub.num_nodes+last_node_idx, first_param_idx+1] .= diff_cart_coords_dβ[2, :] # parameter β
             # z coordinates
             dγ = diff_params[end]
-            jacobian[2cub.num_nodes+first_node_idx:2cub.num_nodes+last_node_idx, last_param_idx] .= T[dγ, dγ, dγ, dγ, dγ, dγ, -dγ, -dγ, -dγ, -dγ, -dγ, -dγ] 
+            jacobian[2cub.num_nodes+first_node_idx:2cub.num_nodes+last_node_idx, last_param_idx] .= T[dγ, dγ, dγ, dγ, dγ, dγ, -dγ, -dγ, -dγ, -dγ, -dγ, -dγ]
         end
     end
 
-    return jacobian 
+    return jacobian
 end
 
 ########## Weights Calculations 
@@ -1115,7 +1119,7 @@ sets the orbit weights of a symmetric cubature to `weights`
 * `weights`: an array of weights 
 
 """
-function set_weights!(cub::SymmetricCubature{T}, weights::Array{T, 1}) where {T}
+function set_weights!(cub::SymmetricCubature{T}, weights::Array{T,1}) where {T}
     @assert (length(weights) == cub.num_orbits) "number of argument weights must match number of cubature weights"
 
     cub.orbit_weights = vec(weights)
@@ -1146,10 +1150,10 @@ function cartesian_weight(exp::Bool, weight::T; exp_trans_param::T=DEFAULT_EXP_T
     cart_weight::T = 0
 
     # exponential parameterization is used in cubature
-    if exp 
+    if exp
         # exponential parameter is mapped onto [machine_precision, infinity)
         cart_weight = ℯ^(exp_trans_param * weight)
-    # cartesian parameterization is used in cubature
+        # cartesian parameterization is used in cubature
     else
         @assert (0.0 <= weight) "cartesian weight must be non negative"
 
@@ -1182,10 +1186,10 @@ function inverse_cartesian_weight(exp::Bool, weight::T; exp_trans_param::T=DEFAU
     inverse_weight::T = 0
 
     # exponential parameterization is used in cubature
-    if exp 
+    if exp
         # exponential parameter is mapped onto [machine_precision, infinity)
         inverse_weight = log(weight) / exp_trans_param
-    # cartesian parameterization is used in cubature
+        # cartesian parameterization is used in cubature
     else
         @assert (0.0 <= weight) "cartesian weight must be non negative"
 
@@ -1218,9 +1222,9 @@ function diff_cartesian_weight(exp::Bool, weight::T; exp_trans_param::T=DEFAULT_
     diff_weight::T = 0
 
     # exponential parameterization is used in cubature
-    if exp 
+    if exp
         diff_weight = exp_trans_param * ℯ^(exp_trans_param * weight)
-    # cartesian parameterization is used in cubature: cartesian_weight is an identity transformation
+        # cartesian parameterization is used in cubature: cartesian_weight is an identity transformation
     else
         @assert (0.0 <= weight) "cartesian weight must be non negative"
 
@@ -1310,12 +1314,12 @@ function calc_jacobian(cub::SymmetricCubature{T}) where {T}
     typeof(cub) == Square{T} ? dim = 2 : dim = 3
 
     # initializing the jacobian 
-    jacobian = zeros(T, ((dim+1)*cub.num_nodes, cub.num_params+cub.num_orbits))
+    jacobian = zeros(T, ((dim + 1) * cub.num_nodes, cub.num_params + cub.num_orbits))
     # placing the jacobian of the calc_nodes transformation
     jacobian[1:dim*cub.num_nodes, 1:cub.num_params] .= calc_jacobian_nodes(cub)
     # placing the jacobian of the calc_nodes transformation
     jacobian[dim*cub.num_nodes+1:end, cub.num_params+1:end] .= calc_jacobian_weights(cub)
-    
+
     return jacobian
 end
 

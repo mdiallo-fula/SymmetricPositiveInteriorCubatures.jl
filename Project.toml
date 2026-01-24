@@ -4,12 +4,14 @@ authors = ["Moustapha Diallo"]
 version = "1.0.0-DEV"
 
 [deps]
+DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 FastGaussQuadrature = "442a2c76-b920-505d-bb47-c5924d526838"
 GaussQuadrature = "d54b0c1a-921d-58e0-8e36-89d8069c0969"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 SummationByParts = "55d25451-638a-4804-8089-59924bcb4a40"
 
 [compat]
+DelimitedFiles = "1.9.1"
 FastGaussQuadrature = "1.0.2"
 GaussQuadrature = "0.5.8"
 LinearAlgebra = "1.11.0"
